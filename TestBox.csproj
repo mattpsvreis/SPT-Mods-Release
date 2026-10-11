@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Test Box: a BepInEx 5 plugin for SPT 4.1.x. Build against an SPT folder (nothing of the game is copied):
+
+        dotnet build -c Release
+
+    SptPath is the folder that holds EscapeFromTarkov.exe: pass -p:SptPath=..., or set it in Directory.Build.props (see BUILDING.md).
+    Output: bin\Release\TestBox.dll, the build with the test hooks (never released).
+    The players' build: add -p:Public=true, output bin\Public\TestBox.dll (see below).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>TestBox</AssemblyName>
+    <RootNamespace>TestBox</RootNamespace>
+    <Version>0.12.1</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+    <ManagedDir>$(SptPath)\EscapeFromTarkov_Data\Managed</ManagedDir>
+  </PropertyGroup>
+  <!-- the DLL for players: dotnet build -c Release -p:Public=true. Without the test hooks (TestBox.Rig.cs);
+       into bin\Public, so bin\Release stays the build with them. -->
+  <PropertyGroup Condition="'$(Public)' == 'true'">
+    <DefineConstants>$(DefineConstants);PUBLIC</DefineConstants>
+    <OutputPath>bin\Public\</OutputPath>
+    <IntermediateOutputPath>obj\Public\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx" HintPath="$(SptPath)\BepInEx\core\BepInEx.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(ManagedDir)\UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(ManagedDir)\UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(ManagedDir)\UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="UnityEngine.IMGUIModule" HintPath="$(ManagedDir)\UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(ManagedDir)\UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="ValidateSptPath" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(ManagedDir)\UnityEngine.CoreModule.dll')" Text="UnityEngine.CoreModule.dll not found under '$(ManagedDir)'. Pass -p:SptPath=&lt;SPT folder with EscapeFromTarkov.exe&gt;." />
+  </Target>
+</Project>

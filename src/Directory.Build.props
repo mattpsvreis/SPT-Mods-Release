@@ -1,0 +1,4 @@
+<Project>
+  <!-- build.local.props (not tracked) sets SptRuntime to the SPT_Runtime folder of an SPT 4.1 install. -->
+  <Import Project="$(MSBuildThisFileDirectory)build.local.props" Condition="Exists('$(MSBuildThisFileDirectory)build.local.props')" />
+</Project>

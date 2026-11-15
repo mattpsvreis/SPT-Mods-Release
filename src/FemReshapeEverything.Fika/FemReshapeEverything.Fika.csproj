@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    FemReshapeEverything's Fika add-on: shares each player's body shape settings in a Fika raid. Not a BepInEx plugin:
+    FemReshapeEverything loads it only while Fika is running, because its types are built on Fika's.
+    Built by ..\FemReshapeEverything\FemReshapeEverything.csproj when a Fika.Core.dll is found (the game's BepInEx\plugins\Fika folder,
+    else lib\Fika.Core.dll in the mod folder; neither is committed or shipped). To build it on its own:
+      dotnet build -c Release -p:TarkovDir="<SPT folder>" -p:FemReshapeEverythingDll="<path to FemReshapeEverything.dll>"
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>FemReshapeEverything.Fika</AssemblyName>
+    <RootNamespace>FemReshapeEverything.Fika</RootNamespace>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <TarkovDir Condition="'$(TarkovDir)' == '' and '$(TARKOV_DIR)' != ''">$(TARKOV_DIR)</TarkovDir>
+    <ManagedDir>$(TarkovDir)\EscapeFromTarkov_Data\Managed</ManagedDir>
+    <BepInExCoreDir>$(TarkovDir)\BepInEx\core</BepInExCoreDir>
+    <FemReshapeEverythingDll Condition="'$(FemReshapeEverythingDll)' == ''">$(MSBuildProjectDirectory)\..\FemReshapeEverything\bin\$(Configuration)\FemReshapeEverything.dll</FemReshapeEverythingDll>
+    <FikaCoreDll Condition="'$(FikaCoreDll)' == '' and Exists('$(TarkovDir)\BepInEx\plugins\Fika\Fika.Core.dll')">$(TarkovDir)\BepInEx\plugins\Fika\Fika.Core.dll</FikaCoreDll>
+    <FikaCoreDll Condition="'$(FikaCoreDll)' == ''">$(MSBuildProjectDirectory)\..\..\lib\Fika.Core.dll</FikaCoreDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="obj\**;bin\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="FemReshapeEverything" HintPath="$(FemReshapeEverythingDll)" Private="false" />
+    <Reference Include="Fika.Core" HintPath="$(FikaCoreDll)" Private="false" />
+    <Reference Include="BepInEx" HintPath="$(BepInExCoreDir)\BepInEx.dll" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(ManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Comfort" HintPath="$(ManagedDir)\Comfort.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(ManagedDir)\UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="ValidateRefs" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')"
+           Text="Assembly-CSharp.dll not found under '$(ManagedDir)'. Pass -p:TarkovDir=&lt;SPT folder&gt; or set TARKOV_DIR." />
+    <Error Condition="!Exists('$(FemReshapeEverythingDll)')" Text="FemReshapeEverything.dll not found at '$(FemReshapeEverythingDll)'. Build ..\FemReshapeEverything first." />
+    <Error Condition="!Exists('$(FikaCoreDll)')"
+           Text="Fika.Core.dll not found at '$(FikaCoreDll)'. Install Fika into the game, or put a Fika.Core.dll in lib\." />
+  </Target>
+</Project>

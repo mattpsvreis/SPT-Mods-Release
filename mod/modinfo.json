@@ -1,0 +1,10 @@
+{
+  "guid": "com.trappuss.dlc-cod-head-pack-1",
+  "name": "DLC - COD Head Pack 1",
+  "author": "TRAPPUSS",
+  "version": "1.0.0",
+  "sptVersion": "~4.1.0",
+  "wttVersion": "~3.0.3",
+  "url": "https://github.com/trappuss/SPT-Mods-Release",
+  "license": "MIT"
+}

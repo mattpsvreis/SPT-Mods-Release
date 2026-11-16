@@ -1,0 +1,64 @@
+FEM RESHAPE EVERYTHING: BODY MODELS
+===================================
+
+INSTALLING A BODY MODEL
+
+1. Put its .fembody file in this folder (BepInEx/plugins/FemReshapeEverything/BodyModels).
+   Subfolders are fine.
+2. Start the game. The model is in the Body model list on the RESHAPE page and in the F12 settings.
+
+Removing the file removes the model; a character using it goes back to Classic.
+If a model does not show up, search BepInEx/LogOutput.log for "Body model": it says why.
+
+
+MAKING ONE
+
+You need Blender 4.4 or newer. Nothing else: no scripts to install, no Unity, no game files.
+
+1. Copy "Body Model Template.blend" to a folder of your own and open the copy.
+2. Blender asks whether to allow the file's script. Click Allow Execution. If it does not ask, open the
+   Scripting tab, pick "Export body model.py" in the text editor and press the Run button.
+3. Select the FemBody mesh and sculpt, with the shape key "Body" active. It starts as the Classic model.
+   Sculpt Mode, Edit Mode, and modifiers applied as a shape key all work.
+4. Optional, for the Bust slider above 50: make the "Bust" key active, set its value to 1 and sculpt the
+   fullest bust. Set the value back to 0 afterwards. To change how the bust looks at slider 75, add a key
+   named exactly "Bust Half" with the bust at that stage; without it the bust grows straight.
+5. In the 3D view press N, open the "Fem Body" tab, type a Name (the name shown in the game) and an Author,
+   then press Export body model. The .fembody file appears next to your .blend.
+6. Move that file into this BodyModels folder and restart the game.
+
+
+THE RULES
+
+- Keep every point. Do not add, delete, merge, subdivide or remesh; the export refuses a changed mesh.
+- Leave these shape keys alone: Basis (the game's body) and the two "(reference)" keys. They are locked
+  and are there so you can compare by turning them up.
+- Leave the open edges at the neck, wrists and ankles where they are, or gaps show at the head, hands and
+  boots. The export warns when they moved more than 5 mm from Classic.
+- Stay close to the game's skeleton and proportions: joints should still sit inside the arms and legs, and
+  the character keeps its arms forward as in the template.
+- The template is the clothed game body, not a nude one, with about 6,000 points. Sculpt broad shape; fine
+  detail such as muscles or fingers will not come through on clothing.
+- A shape from another model: fit that model over the Body key with a Shrinkwrap or Surface Deform modifier,
+  then use Apply as Shape Key. Copy the result into the Body key, keeping the point count.
+- Only use a body you have the right to share. Models ripped from other games do not belong on Forge.
+
+
+CHECKING IT IN THE GAME
+
+The slider values stay what they were. Regions at 50 show your model as made, 0 is the game's body and
+above 50 goes further than your model. The first time a model is picked each outfit is worked out again,
+so the first look takes a moment; after that it is cached. Export again under the same name and restart to
+see a change.
+
+
+SHARING IT ON FORGE
+
+Make an archive with this path inside it, so players drag it into their SPT folder like any other mod:
+
+    BepInEx/plugins/FemReshapeEverything/BodyModels/<Your Model>.fembody
+
+List it as an addon of Fem Reshape Everything on Forge. It needs nothing else, and works in the game on
+any version of the mod with this same body template. If a future version changes the template, the mod
+leaves the file out and says so in the log; export it again from the new template, by copying your Body
+key over.

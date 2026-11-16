@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    Fem Reshape Everything - server part (SPT 4.1.x, .NET 10). For the CATALOGUE's "Equip on click" with gear and heads:
+    puts a piece of gear in the player's equipment slot and removes what was there (with everything inside it).
+      dotnet build -c Release
+    Installs to SPT_Runtime/user/mods/FemReshapeEverything/. The client plugin works without it (gear is then a look only).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>FemReshapeEverythingServer</AssemblyName>
+    <Version>1.0.1</Version>
+    <DebugType>none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <RootNamespace>FemReshapeEverythingServer</RootNamespace>
+    <ModName>FemReshapeEverything</ModName>
+    <SptPackagePrefix Condition="'$(SptPackagePrefix)' == ''">SPTushonka</SptPackagePrefix>
+    <SptPackageVersion Condition="'$(SptPackageVersion)' == ''">4.1.6</SptPackageVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <SptServerDir Condition="'$(SptServerDir)' == ''">SPT_Runtime</SptServerDir>
+    <!-- Laid out next to the client plugin, so both parts land in one archive layout. -->
+    <SptDistRoot Condition="'$(SptDistRoot)' == ''">$(MSBuildProjectDirectory)\..\FemReshapeEverything\dist</SptDistRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="$(SptPackagePrefix).Common" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="$(SptPackagePrefix).DI" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="$(SptPackagePrefix).Server.Core" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="dist\**;bin\**;obj\**" />
+    <None Remove="dist\**" />
+  </ItemGroup>
+
+  <Target Name="SptDist" AfterTargets="Build">
+    <PropertyGroup>
+      <SptModDir>$(SptDistRoot)\$(SptServerDir)\user\mods\$(ModName)\</SptModDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(SptModDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SptModDir)" />
+    <Message Importance="high" Text="SPT mod laid out in $(SptModDir)" />
+  </Target>
+</Project>

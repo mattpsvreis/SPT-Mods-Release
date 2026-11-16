@@ -1,0 +1,409 @@
+{
+  "6af6a80ff5e87524d4719e47": {
+    "path": "heads/bo6_eve_macarro_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Eve Macarro [BO6]"
+    }
+  },
+  "6af6a80f480759ecf3719e48": {
+    "path": "heads/bo6_eve_macarro_ruska_rogue_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Eve Macarro Ruska Rogue [BO6]"
+    }
+  },
+  "6af6b8914f5238c608d01d79": {
+    "path": "heads/bo6_grey_frayed_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Grey Frayed [BO6]"
+    }
+  },
+  "6af6a80fa8eabfce86719e4c": {
+    "path": "heads/bo6_grey_samantha_s_pjs_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Grey Samantha's PJs [BO6]"
+    }
+  },
+  "6af6a80f04ab723a3e719e51": {
+    "path": "heads/bo6_maya_crimson_chaos_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Maya Crimson Chaos [BO6]"
+    }
+  },
+  "6af6a80ff9463d8701719e52": {
+    "path": "heads/bo6_maya_player_115_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Maya Player 115 [BO6]"
+    }
+  },
+  "6af6a80fe759fd5144719e53": {
+    "path": "heads/bo6_maya_vengeance_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Maya Vengeance [BO6]"
+    }
+  },
+  "6af6a80fa60903179c719e54": {
+    "path": "heads/bo6_park_survivor_s_grit_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Park Survivor's Grit [BO6]"
+    }
+  },
+  "6af6a80ffd93a4c44f719e4a": {
+    "path": "heads/bo7_fifty_fifty_steel_heart_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Fifty Fifty Steel Heart [BO7]"
+    }
+  },
+  "6af6a80fbc476156ae719e4d": {
+    "path": "heads/bo7_kagan_ruling_venture_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Kagan Ruling Venture [BO7]"
+    }
+  },
+  "6af850004a03c671310a5d55": {
+    "path": "heads/bocw_park_double_agent_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Park Double Agent [Cold War]"
+    }
+  },
+  "6af850004b60cac90d0a5d56": {
+    "path": "heads/bocw_park_heist_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Park Heist [Cold War]"
+    }
+  },
+  "6af85000d8773c20130a5d57": {
+    "path": "heads/bocw_portnova_bittersweet_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Portnova Bittersweet [Cold War]"
+    }
+  },
+  "6af850003c8d5df9c50a5d5b": {
+    "path": "heads/bocw_wraith_disruptor_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Wraith Disruptor [Cold War]"
+    }
+  },
+  "6af84f5165c09645c9e0df17": {
+    "path": "heads/mw2_calisto_deluge_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Calisto Deluge [MWII]"
+    }
+  },
+  "6af84f511f77d9fbcde0df18": {
+    "path": "heads/mw2_calisto_violent_in_violet_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Calisto Violent In Violet [MWII]"
+    }
+  },
+  "6af84f519b4c6e1ba0e0df1b": {
+    "path": "heads/mw2_nova_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Nova Default [MWII]"
+    }
+  },
+  "6af84f517cfbee5750e0df1c": {
+    "path": "heads/mw2_roze_sheathed_blade_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Roze Sheathed Blade [MWII]"
+    }
+  },
+  "6af84f513434b80f45e0df1e": {
+    "path": "heads/mw2_valeria_blackcell_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Valeria Blackcell [MWII]"
+    }
+  },
+  "6af84f51f18332589be0df1f": {
+    "path": "heads/mw2_valeria_el_sin_nombre_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Valeria El Sin Nombre [MWII]"
+    }
+  },
+  "6af84fb40268424eb102e28c": {
+    "path": "heads/mw2019_mara_chem_division_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Mara Chem Division [MW2019]"
+    }
+  },
+  "6af84fb45b0a78663802e290": {
+    "path": "heads/mw2019_roze_torn_veil_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Roze Torn Veil [MW2019]"
+    }
+  },
+  "6af227f0930137e1390b4793": {
+    "path": "heads/mw3_firecracker_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Firecracker Default [MWIII]"
+    }
+  },
+  "6af227f0f771795d1c0b4794": {
+    "path": "heads/mw3_izzy_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Izzy Default [MWIII]"
+    }
+  },
+  "6af682dd41c6b975758d86b2": {
+    "path": "heads/mw3_kleo_default_no_beret_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Kleo Default (No Beret) [MWIII]"
+    }
+  },
+  "6af227f0f51c6a640e0b4796": {
+    "path": "heads/mw3_lara_croft_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Lara Croft Default [MWIII]"
+    }
+  },
+  "6af227f0eeec4da6a30b4797": {
+    "path": "heads/mw3_michonne_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Michonne Default [MWIII]"
+    }
+  },
+  "6af227f091fbe98a8a0b4798": {
+    "path": "heads/mw3_nicki_minaj_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Nicki Minaj Default [MWIII]"
+    }
+  },
+  "6af227f0f57030aa8b0b4799": {
+    "path": "heads/mw3_nova_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Nova Default [MWIII]"
+    }
+  },
+  "6af227f0c1f6f0eadf0b479a": {
+    "path": "heads/mw3_rhea_ripley_mami_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Rhea Ripley Mami [MWIII]"
+    }
+  },
+  "6af227f03d132a7e5c0b479b": {
+    "path": "heads/mw3_starlight_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Starlight Default [MWIII]"
+    }
+  },
+  "6af227f0bc0d2e62cf0b479c": {
+    "path": "heads/mw3_valeria_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Valeria Default [MWIII]"
+    }
+  },
+  "6af8f49a6a57e41879bd92ef": {
+    "path": "heads/mw4_minhee_hourglass_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Minhee Hourglass [MW4]"
+    }
+  },
+  "6af84f9339373855d73b301b": {
+    "path": "heads/mw4_simone_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Simone Default [MW4]"
+    }
+  },
+  "6af84f931143bb0d623b301c": {
+    "path": "heads/mw4_valen_default_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Valen Default [MW4]"
+    }
+  },
+  "6af84f939b03fabd793b301d": {
+    "path": "heads/mw4_valeria_4_1_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Valeria 4_1 [MW4]"
+    }
+  },
+  "6af84f93b5005c162c3b301e": {
+    "path": "heads/mw4_valeria_default_no_mask_head_eft_head.bundle",
+    "addHeadToPlayer": true,
+    "side": [
+      "Usec",
+      "Bear"
+    ],
+    "locales": {
+      "en": "Valeria Default (No Mask) [MW4]"
+    }
+  }
+}

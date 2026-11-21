@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Builds the server DLL template that every generated mod ships (unity/EFTCharacterToolkit/Editor/ECTModTemplate.bytes).
+    See BUILDING.md. The assembly name and namespace are a fixed-length placeholder that the Unity tools replace per mod.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>EFTAutoMod_ZZZZZZZZZZZZZZZZZZZZZZZZ</AssemblyName>
+    <RootNamespace>EFTAutoMod_ZZZZZZZZZZZZZZZZZZZZZZZZ</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <SptPackagePrefix Condition="'$(SptPackagePrefix)' == ''">SPTushonka</SptPackagePrefix>
+    <SptPackageVersion Condition="'$(SptPackageVersion)' == ''">4.1.6</SptPackageVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <!-- Pass -p:SptDir=<your SPT folder> (the one holding SPT_Runtime) so WTT-CommonLib can be found. -->
+    <WttCommonLibDll Condition="'$(WttCommonLibDll)' == ''">$(SptDir)\SPT_Runtime\user\mods\WTT-ServerCommonLib\WTT-ServerCommonLib.dll</WttCommonLibDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="WTT-ServerCommonLib">
+      <HintPath>$(WttCommonLibDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="$(SptPackagePrefix).DI" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="$(SptPackagePrefix).Server.Core" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="bin\**;obj\**" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+
+id = "eft_character_toolkit"
+version = "1.2.1"
+name = "EFT Character Toolkit"
+tagline = "Tag clothing and gear by name and export them for the Unity tools"
+maintainer = "trappuss"
+type = "add-on"
+tags = ["Import-Export", "Rigging"]
+blender_version_min = "4.2.0"
+license = ["SPDX:MIT"]
+
+[permissions]
+files = "Writes the exported FBX, textures and a small JSON file into the folder you choose"

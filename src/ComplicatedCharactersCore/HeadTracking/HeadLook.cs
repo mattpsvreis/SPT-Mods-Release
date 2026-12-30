@@ -18,6 +18,8 @@ namespace ComplicatedCharactersCore.HeadTracking
     [DefaultExecutionOrder(30800)]
     public sealed class HeadLook : MonoBehaviour
     {
+        public HeadLook(System.IntPtr pointer) : base(pointer) { }
+
         public static readonly List<HeadLook> All = new List<HeadLook>();
 
         internal PlayerBody Body;
@@ -633,8 +635,8 @@ namespace ComplicatedCharactersCore.HeadTracking
         {
             if (_drawHooked) return;
             _drawHooked = true;
-            Camera.onPreCull += _ => { if (_redoBodies <= 0) return; foreach (var h in All) if (h != null) h.Redo(true); };
-            Camera.onPostRender += _ => { if (_redoBodies <= 0) return; foreach (var h in All) if (h != null) h.Redo(false); };
+            Camera.onPreCull += (Camera.CameraCallback)(_ => { if (_redoBodies <= 0) return; foreach (var h in All) if (h != null) h.Redo(true); });
+            Camera.onPostRender += (Camera.CameraCallback)(_ => { if (_redoBodies <= 0) return; foreach (var h in All) if (h != null) h.Redo(false); });
         }
 
         void Redo(bool on)

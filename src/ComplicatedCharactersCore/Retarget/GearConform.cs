@@ -123,7 +123,7 @@ namespace RetargetProto
                     s.BakeMesh(bake, true);
                     var vh = bake.vertices;
                     var now = s.bones;
-                    var game = (Transform[])now.Clone();
+                    var game = ComplicatedCharactersCore.Il2CppCompat.Copy(now);
                     for (int i = 0; i < game.Length && i < b.Bones.Length; i++) if (game[i] != null && IsCopy(game[i])) game[i] = b.Bones[i];
                     Vector3[] vg;
                     s.bones = game;

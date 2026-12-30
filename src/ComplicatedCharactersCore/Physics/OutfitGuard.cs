@@ -16,18 +16,28 @@ namespace ComplicatedCharactersCore.Physics
     static class OutfitGuard
     {
         static Type _keyType;
-        static FieldInfo _path, _customization;
+        static MemberInfo _path, _customization;
         static readonly HashSet<string> _logged = new HashSet<string>();
 
-        public static void Patch(HarmonyLib.Harmony h)
+        public static void Patch()
         {
             var profile = PhysicsPlugin.AccessType("EFT.Profile") ?? throw new Exception("EFT.Profile not found");
             _keyType = PhysicsPlugin.AccessType("EFT.ResourceKey") ?? throw new Exception("EFT.ResourceKey not found");
-            _path = _keyType.GetField("path") ?? throw new Exception("ResourceKey.path not found");
-            _customization = profile.GetField("Customization");
+            _path = Il2CppCompat.FieldOrProperty(_keyType, "path") ?? throw new Exception("ResourceKey.path not found");
+            _customization = Il2CppCompat.FieldOrProperty(profile, "Customization");
             var m = profile.GetMethod("GetAllPrefabPaths", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(bool) }, null)
                     ?? throw new Exception("Profile.GetAllPrefabPaths(bool) not found");
-            h.Patch(m, postfix: new HarmonyLib.HarmonyMethod(typeof(OutfitGuard).GetMethod(nameof(Postfix), BindingFlags.Static | BindingFlags.NonPublic)));
+            new OutfitGuardPatch(m).Enable();
+        }
+
+        sealed class OutfitGuardPatch : SPTushonka.Reflection.Patching.ModulePatch
+        {
+            readonly MethodBase _method;
+            public OutfitGuardPatch(MethodBase method) { _method = method; }
+            protected override MethodBase GetTargetMethod() => _method;
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            public static void After(object __instance, ref object __result) => Postfix(__instance, ref __result);
         }
 
         static void Postfix(object __instance, ref object __result)
@@ -35,17 +45,19 @@ namespace ComplicatedCharactersCore.Physics
             try
             {
                 if (CccApi.MasterOff || !(__result is IEnumerable all)) return;   // CCC 1.0.9: standing aside
-                var kept = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(_keyType));
+                var listType = typeof(Il2CppSystem.Collections.Generic.List<>).MakeGenericType(_keyType);
+                var kept = Activator.CreateInstance(listType);
+                var add = listType.GetMethod("Add");
                 int dropped = 0;
                 foreach (var k in all)
                 {
-                    if (k == null || string.IsNullOrEmpty(_path.GetValue(k) as string)) { dropped++; continue; }
-                    kept.Add(k);
+                    if (k == null || string.IsNullOrEmpty(Il2CppCompat.GetValue(_path, k) as string)) { dropped++; continue; }
+                    add.Invoke(kept, new[] { k });
                 }
                 __result = kept;
                 if (dropped == 0) return;
                 var worn = new List<string>();
-                if (_customization?.GetValue(__instance) is IEnumerable parts)
+                if (Il2CppCompat.GetValue(_customization, __instance) is IEnumerable parts)
                     foreach (var p in parts) worn.Add(p?.ToString());
                 string line = string.Join(", ", worn);
                 if (_logged.Add(line))

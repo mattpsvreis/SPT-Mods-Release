@@ -50,7 +50,7 @@ namespace ComplicatedCharactersCore.Faces
                 {
                     try
                     {
-                        var f = Newtonsoft.Json.JsonConvert.DeserializeObject<FaceShapeFile>(System.IO.File.ReadAllText(path));
+                        var f = Il2CppCompat.JsonRead<FaceShapeFile>(System.IO.File.ReadAllText(path));
                         if (f == null || f.format != 1 || string.IsNullOrEmpty(f.source) || f.shapes == null || f.shapes.Length == 0 || f.clips == null)
                         { FacesPlugin.Log.LogWarning($"face shapes {Path.GetFileName(path)}: not a format 1 file with a source, shapes and clips"); continue; }
                         Raw[f.source] = f;

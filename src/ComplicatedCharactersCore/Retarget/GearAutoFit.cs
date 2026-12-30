@@ -130,7 +130,7 @@ namespace RetargetProto
                         {
                             // its own bones back for one bake, within this frame; bones another mod appended stay
                             var now = s.bones;
-                            var game = (Transform[])now.Clone();
+                            var game = ComplicatedCharactersCore.Il2CppCompat.Copy(now);
                             for (int i = 0; i < game.Length && i < b.Bones.Length; i++) if (game[i] != null && IsCopy(game[i])) game[i] = b.Bones[i];
                             s.bones = game;
                             s.rootBone = b.Root;

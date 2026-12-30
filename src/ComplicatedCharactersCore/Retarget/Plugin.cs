@@ -14,20 +14,25 @@ using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using Comfort.Common;
 using EFT;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace RetargetProto
 {
     // the GUID and namespace stay as they were: Fem Reshape finds the API by them
     [BepInPlugin("com.trappuss.retargetproto", "TRAPPUSS-ComplicatedCharactersCoreRetarget", Version)]   // Forge rule: "Username-ModName"
-    public class RetargetPlugin : BaseUnityPlugin
+    [BepInDependency("com.sptushonka.core", ">=5.0.0")]
+    public class RetargetPlugin : BasePlugin
     {
         public const string Version = ComplicatedCharactersCore.CccPlugin.Version;   // 0.10.29 when it moved into CCC
         public static ComplicatedCharactersCore.CccLog Log;
         internal static RetargetPlugin Instance;
+        internal static MonoBehaviour Host;
+        internal static GameObject HostObject => Host != null ? Host.gameObject : null;
         public static string Dir;
         public static Camera PictureCam;
         public static readonly List<RetargetRig> Rigs = new List<RetargetRig>();
@@ -161,11 +166,12 @@ namespace RetargetProto
             return own;
         }
 
-        void Awake()
+        public override void Load()
         {
-            Log = new ComplicatedCharactersCore.CccLog(Logger);
+            Log = new ComplicatedCharactersCore.CccLog(base.Log);
             Instance = this;
-            Dir = DataDir(Path.GetDirectoryName(Info.Location));
+            Host = ComplicatedCharactersCore.CccPlugin.EnsureHost(this);
+            Dir = DataDir(Path.GetDirectoryName(typeof(RetargetPlugin).Assembly.Location));
             Log.LogInfo($"data folder: {Dir}");
             SharedOn = Config.Bind("Shared", "Retarget on", true, "Characters wearing a retarget outfit are drawn with that outfit's own model, moved by the game's skeleton, with their gear fitted on. Off: the game's own body is shown.");
             SharedGearFit = Config.Bind("Shared", "Gear fit", 3, new ConfigDescription(
@@ -199,12 +205,12 @@ namespace RetargetProto
             SharedGearFit.SettingChanged += (s, e) => { foreach (var r in Rigs) if (r != null) ApplyShared(r); };
             SharedLegIk.SettingChanged += (s, e) => { foreach (var r in Rigs) if (r != null) ApplyShared(r); };
             GearGizmoOn = Config.Bind("Shared", "Gear gizmo on previews", false, "Off by default. While this page is open, click a worn item on the character at left to take it: the arrows move it and the boxes scale it (the middle box scales it all ways). The change is saved for that item when you let go. Hold Shift to move finely; click off the gear or press Escape to let it go.");
-            gameObject.AddComponent<GearGizmo>();
+            Host.gameObject.AddComponent<GearGizmo>();
             GearAdjust.Load(Dir);
             DiagTest = File.Exists(Path.Combine(Dir, "diag_test.txt"));
             // test only: each change of "Retarget on" logs where each worn item sits across the body, a moment later
             if (File.Exists(Path.Combine(Dir, "centre_test.txt")))
-                SharedOn.SettingChanged += (s, e) => StartCoroutine(LogCentres());
+                SharedOn.SettingChanged += (s, e) => Host.StartCoroutine(LogCentres());
 
             string cfg = Path.Combine(Dir, "retarget_test.cfg");
             if (File.Exists(cfg))
@@ -401,7 +407,7 @@ namespace RetargetProto
         {
             foreach (var r in Rigs.ToArray())
                 if (r != null)
-                    try { DestroyImmediate(r.gameObject); }
+                    try { Object.DestroyImmediate(r.gameObject); }
                     catch (Exception e) { Log.LogWarning($"master switch: {r.Name} not taken off: {e.Message}"); }
             Rigs.RemoveAll(r => r == null);
             Instance?._seen.Clear();
@@ -414,7 +420,7 @@ namespace RetargetProto
             if (Instance != null) Instance._nextLook = 0f;
         }
 
-        void Update()
+        internal void Tick()
         {
             if (Prefab == null || ComplicatedCharactersCore.CccApi.MasterOff) return;
             Rigs.RemoveAll(r => r == null);
@@ -471,12 +477,12 @@ namespace RetargetProto
             // CCC 1.0.8: a rig put on this player's body as a watched body (no player found for it then) is taken off for the player's
             // own: before, the body got a second rig, two characters drawn on one another and the body left hidden after
             var bodyOnly = rig == null && p.PlayerBody != null ? Rigs.Find(r => r != null && r.Player == null && r.Body == p.PlayerBody) : null;
-            if (bodyOnly != null) { Log.LogInfo($"{p.name}: {bodyOnly.Name} was put on its body with no player, taken off for the player's own"); DestroyImmediate(bodyOnly.gameObject); }
+            if (bodyOnly != null) { Log.LogInfo($"{p.name}: {bodyOnly.Name} was put on its body with no player, taken off for the player's own"); Object.DestroyImmediate(bodyOnly.gameObject); }
             if (rig != null && (rig.Source != prefab || !Equals(rig.HeadPlan, HeadPlan(head, prefab))))
             {
                 Log.LogInfo($"{p.name}: {(rig.Source != prefab ? "clothes" : "head")} changed, {rig.Name} taken off");
                 // now, not at the frame's end: the old rig's put-back must not undo the new one's LOD and hidden parts
-                DestroyImmediate(rig.gameObject);
+                Object.DestroyImmediate(rig.gameObject);
                 rig = null;
             }
             if (rig != null || prefab == null) return;
@@ -485,7 +491,7 @@ namespace RetargetProto
             _failed.Remove(id);
             Log.LogInfo($"{p.name}: wears {who}'s clothes ({top.name})");
             Rigs.Add(rig);
-            if (_testing && !_testStarted && p == MainOrHideout()) { _testStarted = true; gameObject.AddComponent<RetargetTest>().Begin(p, rig); }
+            if (_testing && !_testStarted && p == MainOrHideout()) { _testStarted = true; Host.gameObject.AddComponent<RetargetTest>().Begin(p, rig); }
             else ApplyShared(rig);
         }
 
@@ -522,7 +528,7 @@ namespace RetargetProto
             {
                 Log.LogInfo($"{body.name}: {(rig.Source != prefab ? "clothes" : "head")} changed, {rig.Name} taken off");
                 // now, not at the frame's end: a character put on next must not have its parts put back by this one
-                DestroyImmediate(rig.gameObject);
+                Object.DestroyImmediate(rig.gameObject);
                 rig = null;
             }
             if (rig != null || prefab == null) return;
@@ -612,7 +618,7 @@ namespace RetargetProto
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 int missed = 0;
-                foreach (var v in FindObjectsOfType<EFT.UI.PlayerModelView>()) if (v != null && !PreviewShown.Views.Contains(v)) { PreviewShown.Add(v); missed++; }
+                foreach (var v in Object.FindObjectsOfType<EFT.UI.PlayerModelView>()) if (v != null && !PreviewShown.Views.Contains(v)) { PreviewShown.Add(v); missed++; }
                 float took = (float)clock.Elapsed.TotalSeconds;
                 // CCC 1.0.8: with Show hooked, the search (35 ms on the character screen) is the hook's safety net: every 10 s after a
                 // scene loads, then twice as far apart each time it finds nothing the hook missed, up to 2 minutes
@@ -777,7 +783,7 @@ namespace RetargetProto
                 if (me.PlayerBody == null || me.HandsController == null || me.PlayerBody.BodySkins == null || me.PlayerBody.BodySkins.Count == 0) return;
                 _done.Add(me.GetInstanceID());
                 var rig = RetargetRig.Attach(me, Prefab);
-                if (rig != null) { Rigs.Add(rig); gameObject.AddComponent<RetargetTest>().Begin(me, rig); }
+                if (rig != null) { Rigs.Add(rig); Host.gameObject.AddComponent<RetargetTest>().Begin(me, rig); }
             }
             if (world == null) return;
             int bots = 0;
@@ -801,7 +807,7 @@ namespace RetargetProto
             if (PreviewShown.Hideout != null) { _hideoutMe = PreviewShown.Hideout; Log.LogInfo($"hideout player set up: {_hideoutMe.name}"); return _hideoutMe; }
             if (PreviewShown.HideoutOn || Time.realtimeSinceStartup < _nextHideoutLook) return null;
             _nextHideoutLook = Time.realtimeSinceStartup + 1f;
-            var owner = FindObjectOfType<HideoutPlayerOwner>();
+            var owner = Object.FindObjectOfType<HideoutPlayerOwner>();
             _hideoutMe = owner != null ? owner.HideoutPlayer : null;
             if (_hideoutMe != null) Log.LogInfo($"hideout player found: {_hideoutMe.name}");
             return _hideoutMe;
@@ -828,21 +834,22 @@ namespace RetargetProto
             try { Add(__instance); } catch { }
         }
 
+        internal static void OnShow(EFT.UI.PlayerModelView view) => Prefix(view);
+
         static void InitPostfix(HideoutPlayerOwner __instance)
         {
             try { Hideout = __instance.HideoutPlayer; } catch { }
         }
 
+        internal static void OnHideout(HideoutPlayerOwner owner) => InitPostfix(owner);
+
         internal static void Apply()
         {
-            var h = new HarmonyLib.Harmony("com.trappuss.retargetproto.previews");
-            const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
             try
             {
-                var pre = new HarmonyLib.HarmonyMethod(typeof(PreviewShown).GetMethod(nameof(Prefix), F));
                 int n = 0;
                 foreach (var m in HarmonyLib.AccessTools.GetDeclaredMethods(typeof(EFT.UI.PlayerModelView)))
-                    if (m.Name == "Show" && !m.IsAbstract && !m.ContainsGenericParameters) { h.Patch(m, prefix: pre); n++; }
+                    if (m.Name == "Show" && !m.IsAbstract && !m.ContainsGenericParameters) { new ComplicatedCharactersCore.PreviewShowPatch(m).Enable(); n++; }
                 On = n > 0;
                 RetargetPlugin.Log.LogInfo($"previews: {n} Show method(s) patched" + (On ? "" : ", the scene is searched once a second instead"));
             }
@@ -854,7 +861,7 @@ namespace RetargetProto
             try
             {
                 var init = HarmonyLib.AccessTools.DeclaredMethod(typeof(HideoutPlayerOwner), "Init");
-                if (init != null) { h.Patch(init, postfix: new HarmonyLib.HarmonyMethod(typeof(PreviewShown).GetMethod(nameof(InitPostfix), F))); HideoutOn = true; }
+                if (init != null) { new ComplicatedCharactersCore.HideoutInitPatch().Enable(); HideoutOn = true; }
                 RetargetPlugin.Log.LogInfo(HideoutOn ? "hideout: its owner's Init patched" : "hideout: no Init found, its player is searched for once a second instead");
             }
             catch (Exception e)

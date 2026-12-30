@@ -3,6 +3,8 @@
 // and her hair came through the back of the helmet.
 using System;
 using System.Collections.Generic;
+using ComplicatedCharactersCore;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -54,7 +56,7 @@ namespace RetargetProto
                 {
                     int stream = s;
                     byte[] data = Read(() => src.GetVertexBuffer(stream), () => src.vertexBufferTarget |= GraphicsBuffer.Target.Raw);
-                    copy.SetVertexBufferData(data, 0, 0, data.Length, stream, Quiet);
+                    copy.SetVertexBufferData(Il2CppCompat.ToIl2Cpp(data), 0, 0, data.Length, stream, Quiet);
                 }
                 byte[] ib = Read(src.GetIndexBuffer, () => src.indexBufferTarget |= GraphicsBuffer.Target.Raw);
                 if (src.indexFormat == IndexFormat.UInt16)
@@ -62,14 +64,14 @@ namespace RetargetProto
                     var idx = new ushort[ib.Length / 2];
                     Buffer.BlockCopy(ib, 0, idx, 0, idx.Length * 2);
                     copy.SetIndexBufferParams(idx.Length, IndexFormat.UInt16);
-                    copy.SetIndexBufferData(idx, 0, 0, idx.Length, Quiet);
+                    copy.SetIndexBufferData(Il2CppCompat.ToIl2Cpp(idx), 0, 0, idx.Length, Quiet);
                 }
                 else
                 {
                     var idx = new uint[ib.Length / 4];
                     Buffer.BlockCopy(ib, 0, idx, 0, idx.Length * 4);
                     copy.SetIndexBufferParams(idx.Length, IndexFormat.UInt32);
-                    copy.SetIndexBufferData(idx, 0, 0, idx.Length, Quiet);
+                    copy.SetIndexBufferData(Il2CppCompat.ToIl2Cpp(idx), 0, 0, idx.Length, Quiet);
                 }
                 copy.subMeshCount = src.subMeshCount;
                 for (int i = 0; i < src.subMeshCount; i++) copy.SetSubMesh(i, src.GetSubMesh(i), Quiet);
@@ -155,12 +157,8 @@ namespace RetargetProto
 
         static byte[] ReadOnce(Func<GraphicsBuffer> get)
         {
-            using (var b = get())
-            {
-                var data = new byte[b.count * b.stride];
-                b.GetData(data);
-                return data;
-            }
+            // Do not dispose a buffer that belongs to the mesh.
+            return Il2CppCompat.ReadBytes(get());
         }
 
         public static Vector3[] Positions(Mesh m)
@@ -173,15 +171,9 @@ namespace RetargetProto
             var format = m.GetVertexAttributeFormat(VertexAttribute.Position);
             if (format != VertexAttributeFormat.Float32 && format != VertexAttributeFormat.Float16) return null;
             int n = m.vertexCount;
-            byte[] raw;
-            int stride;
-            using (var buf = m.GetVertexBuffer(stream))
-            {
-                if (buf == null) return null;
-                stride = buf.stride;
-                raw = new byte[buf.count * stride];
-                buf.GetData(raw);
-            }
+            int stride = m.GetVertexBufferStride(stream);
+            byte[] raw = Il2CppCompat.ReadBytes(m.GetVertexBuffer(stream));
+            if (raw == null) return null;
             var v = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
@@ -205,13 +197,8 @@ namespace RetargetProto
                 var t = m.GetTriangles(s);
                 if (t.Length > 0) return t;
             }
-            byte[] raw;
-            using (var buf = m.GetIndexBuffer())
-            {
-                if (buf == null) return Array.Empty<int>();
-                raw = new byte[buf.count * buf.stride];
-                buf.GetData(raw);
-            }
+            byte[] raw = Il2CppCompat.ReadBytes(m.GetIndexBuffer());
+            if (raw == null) return Array.Empty<int>();
             bool wide = m.indexFormat == IndexFormat.UInt32;
             var o = new int[d.indexCount];
             for (int k = 0; k < d.indexCount; k++)
@@ -229,13 +216,8 @@ namespace RetargetProto
             if (m == null) return null;
             if (m.isReadable) return m.triangles;
             var tris = new List<int>();
-            byte[] raw;
-            using (var buf = m.GetIndexBuffer())
-            {
-                if (buf == null) return null;
-                raw = new byte[buf.count * buf.stride];
-                buf.GetData(raw);
-            }
+            byte[] raw = Il2CppCompat.ReadBytes(m.GetIndexBuffer());
+            if (raw == null) return null;
             bool wide = m.indexFormat == IndexFormat.UInt32;
             for (int s = 0; s < m.subMeshCount; s++)
             {

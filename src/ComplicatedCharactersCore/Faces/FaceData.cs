@@ -96,7 +96,7 @@ namespace ComplicatedCharactersCore.Faces
         {
             FaceHeader h;
             // 0.1.2: Newtonsoft (shipped with the game); in the game JsonUtility left the clips array null
-            try { h = Newtonsoft.Json.JsonConvert.DeserializeObject<FaceHeader>(json); }
+            try { h = Il2CppCompat.JsonRead<FaceHeader>(json); }
             catch (Exception e) { LastWhy = $"header ({json.Length} chars) not JSON: {e.Message}"; return null; }
             if (h == null || h.format != 1 || h.bones == null || h.clips == null || h.slotIndex == null)
             { LastWhy = $"header ({json.Length} chars): format {h?.format}, bones {h?.bones?.Length}, clips {h?.clips?.Length}, slots {h?.slotIndex?.Length}"; return null; }

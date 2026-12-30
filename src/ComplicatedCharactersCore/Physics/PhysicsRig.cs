@@ -38,6 +38,8 @@ namespace ComplicatedCharactersCore.Physics
     [DefaultExecutionOrder(32000)]
     public class PhysicsRig : MonoBehaviour
     {
+        public PhysicsRig(System.IntPtr pointer) : base(pointer) { }
+
         class Set
         {
             public string Key;

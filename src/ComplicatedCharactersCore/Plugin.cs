@@ -7,24 +7,36 @@ using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 
 namespace ComplicatedCharactersCore
 {
     [BepInPlugin(Guid, PluginName, Version)]   // no '_' in the GUID: an '_' in any SPT mod GUID stops all mods loading
-    public class CccPlugin : BaseUnityPlugin
+    [BepInDependency("com.sptushonka.core", ">=5.0.0")]
+    public class CccPlugin : BasePlugin
     {
         public const string Guid = "com.trappuss.complicatedcharacterscore";
         public const string PluginName = "TRAPPUSS-ComplicatedCharactersCore"; // Forge rule: "Username-ModName"
-        public const string Version = "1.0.13";
+        public const string Version = "3.0.0";
 
+        internal static CccPlugin Instance;
+        internal static CccHost Host;
+
+        internal static CccHost EnsureHost(BasePlugin plugin)
+        {
+            if (Host != null) return Host;
+            Host = plugin.AddComponent<CccHost>();
+            return Host;
+        }
         internal static CccLog Log;
         internal static ConfigFile Cfg;
         internal static readonly List<CccModule> Modules = new List<CccModule>();
 
-        void Awake()
+        public override void Load()
         {
-            Log = new CccLog(Logger);
+            Instance = this;
+            Log = new CccLog(base.Log);
             Cfg = Config;
             try { CccLog.Bind(Config); }
             catch (Exception e) { Log.LogError("debug logging setting not bound: " + e); }
@@ -41,12 +53,15 @@ namespace ComplicatedCharactersCore
                 catch (Exception e) { Log.LogError($"{m.Title}: settings not bound, module off: {e}"); m.Broken = true; }
             }
             Log.LogAlways($"{PluginName} v{Version} loaded: {string.Join(", ", Modules.ConvertAll(m => m.Title + (m.Broken ? " (off)" : "")))}");
+            try { Il2CppInjection.RegisterAll(typeof(CccPlugin).Assembly, base.Log); }
+            catch (Exception e) { Log.LogError("IL2CPP types not registered: " + e); }
+            Host = EnsureHost(this);
         }
 
         readonly Dictionary<string, int> _tickErrors = new Dictionary<string, int>();   // CCC 1.0.8: each shared tick counts its own
         readonly HashSet<string> _tickBroken = new HashSet<string>();
 
-        void Start()
+        void StartModules()
         {
             try { Bodies.Start(); }
             catch (Exception e) { Log.LogError("bodies not followed: " + e); }
@@ -58,14 +73,12 @@ namespace ComplicatedCharactersCore
             foreach (var m in Modules)
             {
                 if (m.Broken) continue;
-                try { m.Start(this); }
+                try { m.Start(Host); }
                 catch (Exception e) { Log.LogError($"{m.Title}: not started: {e}"); m.Broken = true; }
             }
         }
 
-        void OnApplicationQuit() { CccApi.Save(); }
-
-        void OnGUI()
+        internal void DrawGui()
         {
             foreach (var m in Modules)
             {
@@ -88,8 +101,15 @@ namespace ComplicatedCharactersCore
             }
         }
 
-        void Update()
+        bool _started;
+
+        internal void Tick()
         {
+            if (!_started)
+            {
+                _started = true;
+                StartModules();
+            }
             // CCC 1.0.8: each on its own, and each stops on its own after 20 errors: one that threw skipped the others behind it each frame
             SharedTick("bodies", Bodies.Tick);
             SharedTick("detail", Detail.Tick);

@@ -623,7 +623,7 @@ namespace RetargetProto
                 // only the places that still hold one of our copies get the game's bone back: bones another mod appended or
                 // trimmed since stay as that mod left them
                 var now = kv.Key.bones;
-                var back = (Transform[])now.Clone();
+                var back = ComplicatedCharactersCore.Il2CppCompat.Copy(now);
                 for (int i = 0; i < back.Length && i < kv.Value.Bones.Length; i++)
                     if (back[i] != null && back[i] != kv.Value.Bones[i] && IsCopy(back[i])) back[i] = kv.Value.Bones[i];
                 kv.Key.bones = back;

@@ -45,7 +45,7 @@ namespace ComplicatedCharactersCore.Physics
             Gravity = Gravity.Value, Colliders = Colliders.Value,
         };
 
-        static FieldInfo _skeleton, _smr, _bonesDict;
+        static MemberInfo _skeleton, _smr, _bonesDict;
 
         internal static void Bind(ConfigFile c)
         {
@@ -112,30 +112,28 @@ namespace ComplicatedCharactersCore.Physics
             var skin = AccessType("Diz.Skinning.Skin") ?? throw new Exception("Diz.Skinning.Skin not found");
             var skel = AccessType("Diz.Skinning.Skeleton") ?? throw new Exception("Diz.Skinning.Skeleton not found");
             const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            _skeleton = skin.GetField("_skeleton", F) ?? throw new Exception("Skin._skeleton not found");
-            _smr = skin.GetField("_skinnedMeshRenderer", F) ?? throw new Exception("Skin._skinnedMeshRenderer not found");
-            _bonesDict = skel.GetField("Bones", F) ?? throw new Exception("Skeleton.Bones not found");
+            _skeleton = Il2CppCompat.FieldOrProperty(skin, "_skeleton", F) ?? throw new Exception("Skin._skeleton not found");
+            _smr = Il2CppCompat.FieldOrProperty(skin, "_skinnedMeshRenderer", F) ?? throw new Exception("Skin._skinnedMeshRenderer not found");
+            _bonesDict = Il2CppCompat.FieldOrProperty(skel, "Bones", F) ?? throw new Exception("Skeleton.Bones not found");
             var apply = skin.GetMethod("ApplySkin", F, null, Type.EmptyTypes, null) ?? throw new Exception("Skin.ApplySkin() not found");
             var unskin = skin.GetMethod("Unskin", F, null, Type.EmptyTypes, null);
-            var h = new HarmonyLib.Harmony(HarmonyId);
-            h.Patch(apply, postfix: new HarmonyLib.HarmonyMethod(typeof(PhysicsPlugin).GetMethod(nameof(ApplyPostfix), BindingFlags.Static | BindingFlags.NonPublic)));
-            if (unskin != null)
-                h.Patch(unskin, prefix: new HarmonyLib.HarmonyMethod(typeof(PhysicsPlugin).GetMethod(nameof(UnskinPrefix), BindingFlags.Static | BindingFlags.NonPublic)));
+            CccPatches.Postfix(apply, ApplyPostfix);
+            if (unskin != null) CccPatches.Prefix(unskin, UnskinPrefix);
             SkinType = skin;
-            try { PatchPools(h); }
+            try { PatchPools(); }
             catch (Exception e) { Log.LogWarning("weapons and rigid gear not active: " + e.Message); }
-            try { OutfitGuard.Patch(h); }
+            try { OutfitGuard.Patch(); }
             catch (Exception e) { Log.LogWarning("outfit guard not active: " + e.Message); }
         }
 
-        static void PatchPools(HarmonyLib.Harmony h)
+        static void PatchPools()
         {
             var pool = AccessType("EFT.AssetsManager.AssetPoolObject") ?? throw new Exception("AssetPoolObject not found");
             const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             var got = pool.GetMethod("OnGetFromPool", F, null, Type.EmptyTypes, null) ?? throw new Exception("OnGetFromPool() not found");
             var ret = pool.GetMethod("ReturnToPool", F, null, Type.EmptyTypes, null) ?? throw new Exception("ReturnToPool() not found");
-            h.Patch(got, postfix: new HarmonyLib.HarmonyMethod(typeof(PhysicsPlugin).GetMethod(nameof(GotPostfix), BindingFlags.Static | BindingFlags.NonPublic)));
-            h.Patch(ret, prefix: new HarmonyLib.HarmonyMethod(typeof(PhysicsPlugin).GetMethod(nameof(ReturnPrefix), BindingFlags.Static | BindingFlags.NonPublic)));
+            CccPatches.Postfix(got, GotPostfix);
+            CccPatches.Prefix(ret, ReturnPrefix);
         }
 
         static readonly CccApi.Missed _missedSkins = new CccApi.Missed(), _missedPools = new CccApi.Missed();
@@ -186,9 +184,9 @@ namespace ComplicatedCharactersCore.Physics
                 if (CccApi.MasterOff) { _missedSkins.Add(skin); return; }   // CCC 1.0.9: standing aside, taken on when on again
                 var tree = PhysicsData.FindTree(skin.transform);
                 if (tree == null) return;
-                var skeleton = _skeleton.GetValue(__instance) as Component;
-                var smr = _smr.GetValue(__instance) as SkinnedMeshRenderer;
-                var bones = _bonesDict.GetValue(skeleton) as Dictionary<string, Transform>;
+                var skeleton = Il2CppCompat.GetValue(_skeleton, __instance) as Component;
+                var smr = Il2CppCompat.GetValue(_smr, __instance) as SkinnedMeshRenderer;
+                var bones = CopyBones(Il2CppCompat.GetValue(_bonesDict, skeleton));
                 if (skeleton == null || smr == null || bones == null) return;
                 var rig = skeleton.GetComponent<PhysicsRig>() ?? skeleton.gameObject.AddComponent<PhysicsRig>();
                 rig.Attach(skin, smr, tree, bones);
@@ -204,11 +202,23 @@ namespace ComplicatedCharactersCore.Physics
                 var skin = __instance as Component;
                 _missedSkins.Remove(skin);
                 if (skin == null || PhysicsData.FindTree(skin.transform) == null) return;
-                var skeleton = _skeleton.GetValue(__instance) as Component;
+                var skeleton = Il2CppCompat.GetValue(_skeleton, __instance) as Component;
                 var rig = skeleton != null ? skeleton.GetComponent<PhysicsRig>() : null;
                 if (rig != null) rig.Detach(skin);
             }
             catch (Exception e) { Log.LogError("Unskin: " + e); }
+        }
+
+        static Dictionary<string, Transform> CopyBones(object source)
+        {
+            if (source is Dictionary<string, Transform> managed) return managed;
+            if (source is Il2CppSystem.Collections.Generic.Dictionary<string, Transform> il2cpp)
+            {
+                var copy = new Dictionary<string, Transform>();
+                foreach (var pair in il2cpp) copy[pair.Key] = pair.Value;
+                return copy;
+            }
+            return null;
         }
     }
 

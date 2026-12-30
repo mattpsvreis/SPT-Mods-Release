@@ -154,7 +154,7 @@ Every call takes and returns plain types, so a mod can use them by reflection wi
 
 ## Requirements
 
-- SPT 4.1.6. Client plugin only, no server part.
+- SPT 5.0. Client plugin only, no server part.
 - Technically Optional: [Fem Reshape Everything](#fem-reshape-everything), which gives CCC its settings pages.
 - Optional: Fika.
 

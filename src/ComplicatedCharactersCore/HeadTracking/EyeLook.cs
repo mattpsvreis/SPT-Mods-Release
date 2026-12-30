@@ -6,7 +6,7 @@
 // without eye turns in its clips keeps its eyes as they are.
 using System;
 using System.Collections.Generic;
-using Newtonsoft.Json.Linq;
+using ComplicatedCharactersCore.Faces;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -15,6 +15,8 @@ namespace ComplicatedCharactersCore.HeadTracking
     [DefaultExecutionOrder(31100)]
     public sealed class EyeLook : MonoBehaviour
     {
+        public EyeLook(System.IntPtr pointer) : base(pointer) { }
+
         sealed class Eye
         {
             public string Name;
@@ -189,11 +191,11 @@ namespace ComplicatedCharactersCore.HeadTracking
                 _nextFind = Time.unscaledTime + 2f;
                 return;
             }
-            JObject h;
-            try { h = JObject.Parse(tree.GetChild(0).name); }
+            FaceHeader h;
+            try { h = Il2CppCompat.JsonRead<FaceHeader>(tree.GetChild(0).name); }
             catch (Exception ex) { Status = "face data not readable: " + ex.Message; _searched = true; return; }
-            var bones = h["bones"]?.ToObject<string[]>();
-            var clips = h["clips"] as JArray;
+            var bones = h?.bones;
+            var clips = h?.clips;
             if (bones == null || clips == null) { Status = "face data has no bones or clips"; _searched = true; return; }
             var picks = new List<int>();
             for (int i = 0; i < bones.Length; i++) if (IsEyeball(bones[i])) picks.Add(i);
@@ -233,18 +235,19 @@ namespace ComplicatedCharactersCore.HeadTracking
         }
 
         // least squares over every frame of every clip that moves this bone: (I - R) c = p
-        static bool Solve(Transform tree, JArray clips, int bone, out Vector3 centre, out float residual, out int used)
+        static bool Solve(Transform tree, FaceClipInfo[] clips, int bone, out Vector3 centre, out float residual, out int used)
         {
             centre = default; residual = 0f; used = 0;
             double[,] m = new double[3, 3];
             double[] b = new double[3];
             var rows = new List<(Matrix4x4 A, Vector3 p)>();
-            for (int c = 0; c < clips.Count && c + 1 < tree.childCount; c++)
+            for (int c = 0; c < clips.Length && c + 1 < tree.childCount; c++)
             {
                 var info = clips[c];
-                var cb = info["bones"]?.ToObject<int[]>();
-                int frames = info["frames"]?.ToObject<int>() ?? 0;
-                float tscale = info["tscale"]?.ToObject<float>() ?? 0f;
+                if (info == null) continue;
+                var cb = info.bones;
+                int frames = info.frames;
+                float tscale = info.tscale;
                 if (cb == null || frames <= 0) continue;
                 int col = Array.IndexOf(cb, bone);
                 if (col < 0) continue;

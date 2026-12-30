@@ -392,7 +392,7 @@ namespace ComplicatedCharactersCore.Faces
             return true;
         }
 
-        static FieldInfo _notches;
+        static MemberInfo _notches;
 
         /// <summary>Hides the notches of EFT's select row (EFT.UI.SelectSlider._notches) on one of
         /// our rows; the bar stays.</summary>
@@ -402,8 +402,8 @@ namespace ComplicatedCharactersCore.Faces
             foreach (var c in row.GetComponentsInChildren<Component>(true))
             {
                 if (c == null || c.GetType().Name != "SelectSlider") continue;
-                if (_notches == null) _notches = c.GetType().GetField("_notches", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-                if (!(_notches?.GetValue(c) is System.Collections.IEnumerable list)) continue;
+                if (_notches == null) _notches = Il2CppCompat.FieldOrProperty(c.GetType(), "_notches");
+                if (!(Il2CppCompat.GetValue(_notches, c) is System.Collections.IEnumerable list)) continue;
                 foreach (var item in list)
                 {
                     var go = item is GameObject g ? g : (item as Component)?.gameObject;
@@ -425,7 +425,7 @@ namespace ComplicatedCharactersCore.Faces
 
         static RectTransform Box(Transform parent, string name, float height)
         {
-            var go = new GameObject(name, typeof(RectTransform));
+            var go = Il2CppCompat.UiObject(name);
             go.transform.SetParent(parent, false);
             var le = go.AddComponent<LayoutElement>();
             le.minHeight = height; le.preferredHeight = height;
@@ -501,6 +501,8 @@ namespace ComplicatedCharactersCore.Faces
         /// <summary>Keeps the tab's texts current (the shown state, clip lists of a newly shown body) while it is open.</summary>
         internal sealed class RowView : MonoBehaviour
         {
+            public RowView(System.IntPtr pointer) : base(pointer) { }
+
             readonly List<Func<string>> _refresh = new List<Func<string>>();
             float _next;
             public float Every = 0.2f;
@@ -540,7 +542,7 @@ namespace ComplicatedCharactersCore.Faces
         public static void OnGUI()
         {
             if (!_open || _rows == null) return;
-            _win = GUILayout.Window(0x5ace, _win, Draw, "CCC Faces " + FacesPlugin.Version + " (" + FacesPlugin.MenuKey.Value + " closes)");
+            _win = GUILayout.Window(0x5ace, _win, (GUI.WindowFunction)Draw, "CCC Faces " + FacesPlugin.Version + " (" + FacesPlugin.MenuKey.Value + " closes)");
         }
 
         static void Draw(int id)

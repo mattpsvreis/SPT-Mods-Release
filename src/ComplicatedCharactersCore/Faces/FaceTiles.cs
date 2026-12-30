@@ -14,6 +14,8 @@ namespace ComplicatedCharactersCore.Faces
 {
     internal sealed class FaceTiles : MonoBehaviour
     {
+        public FaceTiles(System.IntPtr pointer) : base(pointer) { }
+
         const float Tile = 104f, TextRoom = 30f, Gap = 6f, Width = 996f, LabelRoom = 300f;
         const int Rows = 3, PictureSize = 144;
 
@@ -42,7 +44,7 @@ namespace ComplicatedCharactersCore.Faces
         /// <summary>The tile block, made right under the Expression row in Fem's section (laid out as Fem's own wide rows).</summary>
         internal static void Build(RectTransform area, TMP_FontAsset font)
         {
-            var block = new GameObject("faces row Expression tiles", typeof(RectTransform));
+            var block = Il2CppCompat.UiObject("faces row Expression tiles");
             block.transform.SetParent(area, false);
             var le = block.AddComponent<LayoutElement>();
             le.preferredHeight = le.minHeight = Rows * (Tile + TextRoom + Gap) + 4f;
@@ -379,7 +381,7 @@ namespace ComplicatedCharactersCore.Faces
 
         static RectTransform NewRect(string name, Transform parent)
         {
-            var go = new GameObject(name, typeof(RectTransform));
+            var go = Il2CppCompat.UiObject(name);
             go.transform.SetParent(parent, false);
             return (RectTransform)go.transform;
         }

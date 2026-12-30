@@ -17,6 +17,8 @@ namespace ComplicatedCharactersCore.Faces
     [DefaultExecutionOrder(31000)]
     public class FaceRig : MonoBehaviour
     {
+        public FaceRig(System.IntPtr pointer) : base(pointer) { }
+
         public static readonly HashSet<FaceRig> All = new HashSet<FaceRig>();
         internal static long Ticks;
         internal static int Samples;

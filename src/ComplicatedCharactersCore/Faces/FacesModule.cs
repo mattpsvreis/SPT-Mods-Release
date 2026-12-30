@@ -60,7 +60,7 @@ namespace ComplicatedCharactersCore.Faces
             foreach (var e in PerState.Values) e.BoxedValue = e.DefaultValue;
         }
 
-        static FieldInfo _smr;
+        static MemberInfo _smr;
 
         internal static void Bind(ConfigFile c)
         {
@@ -149,13 +149,11 @@ namespace ComplicatedCharactersCore.Faces
         {
             var skin = AccessType("Diz.Skinning.Skin") ?? throw new Exception("Diz.Skinning.Skin not found");
             const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            _smr = skin.GetField("_skinnedMeshRenderer", F) ?? throw new Exception("Skin._skinnedMeshRenderer not found");
+            _smr = Il2CppCompat.FieldOrProperty(skin, "_skinnedMeshRenderer", F) ?? throw new Exception("Skin._skinnedMeshRenderer not found");
             var apply = skin.GetMethod("ApplySkin", F, null, Type.EmptyTypes, null) ?? throw new Exception("Skin.ApplySkin() not found");
             var unskin = skin.GetMethod("Unskin", F, null, Type.EmptyTypes, null);
-            var h = new HarmonyLib.Harmony(HarmonyId);
-            h.Patch(apply, postfix: new HarmonyLib.HarmonyMethod(typeof(FacesPlugin).GetMethod(nameof(ApplyPostfix), BindingFlags.Static | BindingFlags.NonPublic)));
-            if (unskin != null)
-                h.Patch(unskin, prefix: new HarmonyLib.HarmonyMethod(typeof(FacesPlugin).GetMethod(nameof(UnskinPrefix), BindingFlags.Static | BindingFlags.NonPublic)));
+            CccPatches.Postfix(apply, ApplyPostfix);
+            if (unskin != null) CccPatches.Prefix(unskin, UnskinPrefix);
         }
 
         internal static Type AccessType(string name)
@@ -192,7 +190,7 @@ namespace ComplicatedCharactersCore.Faces
                 var skin = __instance as Component;
                 if (skin == null) return;
                 if (CccApi.MasterOff) { _missed.Add(skin); return; }   // CCC 1.0.9: standing aside, taken on when on again
-                var smr = _smr.GetValue(__instance) as SkinnedMeshRenderer;
+                var smr = Il2CppCompat.GetValue(_smr, __instance) as SkinnedMeshRenderer;
                 if (smr == null) return;
                 if (FxOn.Value) FxAttach.OnApplySkin(skin, smr);
                 var tree = FaceData.FindTree(skin.transform);

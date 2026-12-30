@@ -13,6 +13,8 @@ namespace ComplicatedCharactersCore.Faces
 {
     public sealed class FxAttach : MonoBehaviour
     {
+        public FxAttach(System.IntPtr pointer) : base(pointer) { }
+
         public const string Prefix = "fx_";
         public const string BoneTag = "fx_bone=";
 

@@ -33,7 +33,6 @@ namespace RetargetProto
         }
 
         // whether SlotRenderers(slot) would have any, without making the lists
-        static readonly List<Renderer> _kids = new List<Renderer>();
         internal bool AnyDrawn(string slot)
         {
             bool Drawn(Renderer r) => r != null && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy;
@@ -42,9 +41,7 @@ namespace RetargetProto
             {
                 if (r.T == null || r.Slot != slot) continue;
                 if (r.Copy != null) { if (Drawn(r.Copy)) return true; continue; }
-                r.T.GetComponentsInChildren(false, _kids);
-                foreach (var mr in _kids) if (Drawn(mr)) { _kids.Clear(); return true; }
-                _kids.Clear();
+                foreach (var mr in r.T.GetComponentsInChildren<Renderer>(false)) if (Drawn(mr)) return true;
             }
             return false;
         }
@@ -52,6 +49,9 @@ namespace RetargetProto
 
     public class GearGizmo : MonoBehaviour
     {
+
+        public GearGizmo(System.IntPtr pointer) : base(pointer) { }
+
         // bodies a page turned the gizmo on for (RetargetApi.SetGizmo), whatever the setting says
         internal static readonly HashSet<int> Asked = new HashSet<int>();
 
@@ -90,8 +90,9 @@ namespace RetargetProto
             r != null && r.Ready && r.Body != null && r.Gear != null && ComplicatedCharactersCore.CccTab.RetargetPageOpen &&
             (Asked.Contains(r.Body.GetInstanceID()) || (RetargetPlugin.GearGizmoOn.Value && RetargetPlugin.Watched.Contains(r.Body)));
 
-        void OnEnable() { Camera.onPostRender += Draw; }
-        void OnDisable() { Camera.onPostRender -= Draw; Release(); }
+        Camera.CameraCallback _draw;
+        void OnEnable() { _draw ??= (Camera.CameraCallback)Draw; Camera.onPostRender += _draw; }
+        void OnDisable() { if (_draw != null) Camera.onPostRender -= _draw; Release(); }
 
         // test only (gizmo_test.txt beside the DLL): the mouse as the test drives it
         static bool _faking, _fakeHeld, _fakeWas;

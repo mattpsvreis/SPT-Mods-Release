@@ -134,6 +134,8 @@ namespace ComplicatedCharactersCore
             return false;
         }
 
+        sealed class FaceBonesPeek { public string[] bones; }
+
         // the Face_Bones header is a JSON object name holding "slotIndex": found back from it by its length prefix
         static bool FaceHasEyes(byte[] d)
         {
@@ -146,8 +148,8 @@ namespace ComplicatedCharactersCore
                     if (len <= i - s || s + len > d.Length || d[s + len - 1] != (byte)'}') continue;
                     try
                     {
-                        var h = Newtonsoft.Json.Linq.JObject.Parse(Encoding.UTF8.GetString(d, s, len));
-                        var bones = h["bones"]?.ToObject<string[]>();
+                        var h = Il2CppCompat.JsonRead<FaceBonesPeek>(Encoding.UTF8.GetString(d, s, len));
+                        var bones = h?.bones;
                         if (bones != null && bones.Any(b => b != null && HeadTracking.EyeLook.IsEyeball(b))) return true;
                     }
                     catch (Exception) { }

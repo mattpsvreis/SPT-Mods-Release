@@ -23,6 +23,8 @@ namespace RetargetProto
     [DefaultExecutionOrder(32500)]
     public class RetargetMirrorLate : MonoBehaviour
     {
+        public RetargetMirrorLate(System.IntPtr pointer) : base(pointer) { }
+
         public RetargetRig Rig;
         void LateUpdate() { if (Rig != null) Rig.MirrorLate(); }
     }
@@ -30,6 +32,8 @@ namespace RetargetProto
     [DefaultExecutionOrder(31000)]
     public partial class RetargetRig : MonoBehaviour
     {
+        public RetargetRig(System.IntPtr pointer) : base(pointer) { }
+
         const string E = "Base Human";
 
         class Pair
@@ -134,6 +138,7 @@ namespace RetargetProto
         public Player Player;             // null for a body with no player: the menu's and the Character screen's
         public PlayerBody Body;
         public bool Ready { get; private set; }
+        Camera.CameraCallback _cameraDraw;
         public string Name => Player != null ? Player.name : Body != null ? Body.name : "gone";
         public int Generation { get; private set; }     // goes up whenever gear bones are rebound, for RetargetApi
         public bool Shown { get; private set; } = true;
@@ -313,7 +318,8 @@ namespace RetargetProto
 
             ScanMirrors();
             gameObject.AddComponent<RetargetMirrorLate>().Rig = this;
-            Camera.onPreCull += OnAnyCamera;
+            _cameraDraw ??= (Camera.CameraCallback)OnAnyCamera;
+            Camera.onPreCull += _cameraDraw;
             Ready = true;
             RetargetApi.Raise(_body);
             RetargetPlugin.Log.LogInfo($"{Name}: {_tp.Pairs.Count} bones driven, {_own.Count} renderers; EFT parts: {_hide.Count} head/body, {_feet.Count} feet, {_hands.Count} hands");
@@ -1480,7 +1486,7 @@ namespace RetargetProto
         // taken off (RetargetApi.Detach, a body gone): gear on the game's bones again and the body as the game drew it
         void OnDestroy()
         {
-            Camera.onPreCull -= OnAnyCamera;
+            if (_cameraDraw != null) Camera.onPreCull -= _cameraDraw;
             RetargetPlugin.Rigs.Remove(this);
             if (Ready)
             {

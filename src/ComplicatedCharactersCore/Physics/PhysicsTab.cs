@@ -143,6 +143,9 @@ namespace ComplicatedCharactersCore.Physics
 
         class Reread : MonoBehaviour
         {
+
+            public Reread(System.IntPtr pointer) : base(pointer) { }
+
             public Action Again;
             float _next;
 

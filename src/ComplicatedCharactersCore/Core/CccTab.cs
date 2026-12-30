@@ -709,6 +709,8 @@ namespace ComplicatedCharactersCore
         /// <summary>Reads the rows again twice a second while the tab is shown.</summary>
         sealed class Reread : MonoBehaviour
         {
+            public Reread(System.IntPtr pointer) : base(pointer) { }
+
             float _next, _shown;
             int _errors, _step = -1;
             bool _down;

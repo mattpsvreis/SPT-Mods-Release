@@ -33,17 +33,16 @@ namespace ComplicatedCharactersCore
             SceneManager.sceneLoaded += (s, m) => { _nextSearch = Time.unscaledTime + 1f; _searchesLeft = 2; };
             try
             {
-                var h = new HarmonyLib.Harmony(CccPlugin.Guid + ".bodies");
-                var post = new HarmonyLib.HarmonyMethod(typeof(Bodies).GetMethod(nameof(InitPostfix), BindingFlags.Static | BindingFlags.NonPublic));
                 int n = 0;
                 foreach (var m in typeof(PlayerBody).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                    if (m.Name == "Init") { h.Patch(m, postfix: post); n++; }
+                    if (m.Name == "Init") { new BodiesInitPatch(m).Enable(); n++; }
                 _patched = n > 0;
                 CccPlugin.Log.LogInfo(_patched ? $"bodies: picked up as the game sets them up ({n} set-up call(s) followed)" : "bodies: PlayerBody.Init not found, found by a slow search instead");
             }
             catch (Exception e) { CccPlugin.Log.LogWarning("bodies: set-up not followed, found by a slow search instead: " + e.Message); }
         }
 
+        internal static void AddFromPatch(PlayerBody body) => Add(body);
         static void InitPostfix(PlayerBody __instance) => Add(__instance);
 
         static void Add(PlayerBody b)
@@ -142,19 +141,15 @@ namespace ComplicatedCharactersCore
 
         // ------------------------------------------------------------------ bones by name, from the game's skeleton
 
-        static FieldInfo _skel, _bones;
-
         /// <summary>A bone of the body's skeleton by its name, from the game's own bone table (no search), or null.</summary>
         internal static Transform Bone(PlayerBody body, string name)
         {
             if (body == null) return null;
             try
             {
-                if (_skel == null) _skel = typeof(PlayerBody).GetField("SkeletonRootJoint", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                var sk = _skel?.GetValue(body);
-                if (sk == null) return null;
-                if (_bones == null) _bones = sk.GetType().GetField("Bones", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                return _bones?.GetValue(sk) is Dictionary<string, Transform> d && d.TryGetValue(name, out var t) ? t : null;
+                var sk = body.SkeletonRootJoint;
+                if (sk == null || sk.Bones == null) return null;
+                return sk.Bones.TryGetValue(name, out var t) ? t : null;
             }
             catch (Exception) { return null; }
         }

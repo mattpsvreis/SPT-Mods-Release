@@ -1,4 +1,4 @@
-﻿// Test aid, off unless Debug / Test file control is on: a test script drives head tracking through files in
+// Test aid, off unless Debug / Test file control is on: a test script drives head tracking through files in
 // BepInEx/CCC_test. ask.json (read 4 times a second):
 //   {"seq": 3, "mode": "mouse" | "drift" | "rest" | "", "mouse": [0.2, 0.6], "screen": [866, 1232], "away": false, "picture": "tag", "hold": true, "quit": false}
 // mouse: a pretend pointer on the menu camera's whole picture (0..1, not screen pixels); screen: a pretend pointer in
@@ -20,6 +20,8 @@ namespace ComplicatedCharactersCore.HeadTracking
     [DefaultExecutionOrder(32767)]
     internal sealed class TestControl : MonoBehaviour
     {
+        public TestControl(System.IntPtr pointer) : base(pointer) { }
+
         internal static string Mode = "";
         internal static Vector2? FakeMouse, FakeScreen;
         internal static bool ForceAway;
@@ -76,11 +78,9 @@ namespace ComplicatedCharactersCore.HeadTracking
             // holds the game, the request itself is held (test aid only)
             try
             {
-                var h = new HarmonyLib.Harmony(CccPlugin.Guid + ".testaid");
-                var pre = new HarmonyLib.HarmonyMethod(typeof(TestControl).GetMethod(nameof(QuitPrefix), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic));
                 int n = 0;
                 foreach (var m in typeof(Application).GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public))
-                    if (m.Name == "Quit") { try { h.Patch(m, prefix: pre); n++; } catch (Exception ex) { CccPlugin.Log.LogWarning($"test aid: Application.Quit({m.GetParameters().Length}) not held: {ex.Message}"); } }
+                    if (m.Name == "Quit") { try { new ComplicatedCharactersCore.QuitPatch(m).Enable(); n++; } catch (Exception ex) { CccPlugin.Log.LogWarning($"test aid: Application.Quit({m.GetParameters().Length}) not held: {ex.Message}"); } }
                 CccPlugin.Log.LogInfo($"test aid: {n} Application.Quit form(s) held while a test runs");
             }
             catch (Exception ex) { CccPlugin.Log.LogWarning("test aid: quit requests not held: " + ex.Message); }
@@ -90,7 +90,7 @@ namespace ComplicatedCharactersCore.HeadTracking
         // Unity asks each quit check in turn and stops at the first "no"; the game's own check starts closing the menu
         // (its character goes away), so while a test holds the game, the test aid's check is kept first in the list
         static Func<bool> _quitCheck;
-        static System.Reflection.FieldInfo _quitField;
+        static System.Reflection.MemberInfo _quitField;
         static bool _quitFieldLooked;
 
         static void KeepQuitCheckFirst()
@@ -98,26 +98,37 @@ namespace ComplicatedCharactersCore.HeadTracking
             if (!_quitFieldLooked)
             {
                 _quitFieldLooked = true;
-                foreach (var f in typeof(Application).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
-                    if (f.FieldType == typeof(Func<bool>) && f.Name.IndexOf("wantsToQuit", StringComparison.OrdinalIgnoreCase) >= 0) { _quitField = f; break; }
+                _quitField = Il2CppCompat.FieldOrProperty(typeof(Application), "wantsToQuit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                if (_quitField == null)
+                {
+                    foreach (var f in typeof(Application).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+                        if (f.FieldType == typeof(Func<bool>) && f.Name.IndexOf("wantsToQuit", StringComparison.OrdinalIgnoreCase) >= 0) { _quitField = f; break; }
+                }
+                if (_quitField == null)
+                {
+                    foreach (var p in typeof(Application).GetProperties(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+                        if (p.PropertyType == typeof(Func<bool>) && p.Name.IndexOf("wantsToQuit", StringComparison.OrdinalIgnoreCase) >= 0 && p.CanRead && p.CanWrite) { _quitField = p; break; }
+                }
                 CccPlugin.Log.LogInfo("test aid: quit check list " + (_quitField != null ? "found: " + _quitField.Name : "not found, the game's own check may run first"));
             }
             if (_quitField == null || _quitCheck == null) return;
-            var all = _quitField.GetValue(null) as Func<bool>;
+            var all = Il2CppCompat.GetValue(_quitField, null) as Func<bool>;
             if (all == null) return;
             var list = all.GetInvocationList();
             if (list.Length < 2 || list[0] == (Delegate)_quitCheck) return;
             Delegate rest = Delegate.Remove(all, _quitCheck);
-            _quitField.SetValue(null, (Func<bool>)Delegate.Combine(_quitCheck, rest));
+            Il2CppCompat.SetValue(_quitField, null, (Func<bool>)Delegate.Combine(_quitCheck, rest));
             CccPlugin.Log.LogInfo($"test aid: quit check moved first of {list.Length}");
         }
 
-        static bool QuitPrefix()
+        internal static bool AllowQuit()
         {
             if (!_hold) return true;
             CccPlugin.Log.LogInfo("test aid: quit request held (not passed on while the test runs)");
             return false;
         }
+
+        static bool QuitPrefix() => AllowQuit();
 
         public static void Tick()
         {
@@ -214,7 +225,7 @@ namespace ComplicatedCharactersCore.HeadTracking
             if (p.Length != 3) { CccPlugin.Log.LogWarning("test aid: cfg key '" + key + "' is not guid|section|key"); return; }
             var def = new BepInEx.Configuration.ConfigDefinition(p[1], p[2]);
             // the plugins' object is hidden from FindObjectsOfType: the chainloader's list holds them
-            if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(p[0], out var info) && info.Instance is BepInEx.BaseUnityPlugin pl)
+            if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(p[0], out var info) && info.Instance is BepInEx.Unity.IL2CPP.BasePlugin pl)
             {
                 if (pl.Config.ContainsKey(def))
                 {

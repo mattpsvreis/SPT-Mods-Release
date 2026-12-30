@@ -15,6 +15,8 @@ namespace RetargetProto
 {
     public class RetargetTest : MonoBehaviour
     {
+        public RetargetTest(System.IntPtr pointer) : base(pointer) { }
+
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         Player _me;
         RetargetRig _rig;
@@ -985,14 +987,9 @@ namespace RetargetProto
             {
                 var t = o.GetType();
                 object v;
-                var p = AccessTools.Property(t, name);
-                if (p != null && p.GetIndexParameters().Length == 0) v = p.GetValue(o);
-                else
-                {
-                    var f = AccessTools.Field(t, name);
-                    if (f == null) return "?";
-                    v = f.GetValue(o);
-                }
+                var member = ComplicatedCharactersCore.Il2CppCompat.FieldOrProperty(t, name);
+                if (member == null) return "?";
+                v = ComplicatedCharactersCore.Il2CppCompat.GetValue(member, o);
                 if (v == null) return "null";
                 return v is bool || v is int || v is float || v is Enum || v is string ? v.ToString() : v.GetType().Name;
             }

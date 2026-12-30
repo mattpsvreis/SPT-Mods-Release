@@ -10,6 +10,8 @@
 using Exception = System.Exception;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 using CharacterPhysics;
 
 namespace ComplicatedCharactersCore.Physics
@@ -17,6 +19,8 @@ namespace ComplicatedCharactersCore.Physics
     [DefaultExecutionOrder(32000)]
     public class PhysicsHost : MonoBehaviour
     {
+        public PhysicsHost(System.IntPtr pointer) : base(pointer) { }
+
         PhysicsSim _sim;
         Renderer[] _renderers;
         Vector3 _lastRoot;
@@ -38,7 +42,7 @@ namespace ComplicatedCharactersCore.Physics
             if (!_sceneHooked)
             {
                 _sceneHooked = true;
-                UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (a, b) => _without.Clear();
+                SceneManager.activeSceneChanged += (UnityAction<Scene, Scene>)((a, b) => _without.Clear());
             }
             int id = pool.GetInstanceID();
             if (_without.Contains(id)) return;

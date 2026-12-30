@@ -1,6 +1,6 @@
 # Building
 
-Requires the .NET SDK (any version that builds `netstandard2.1`) and an SPT 4.1.6 install to reference.
+Requires the .NET 10 SDK and an SPT 5.0 install to reference.
 
 1. Create `src/ComplicatedCharactersCore/build.local.props` (not tracked):
    ```xml

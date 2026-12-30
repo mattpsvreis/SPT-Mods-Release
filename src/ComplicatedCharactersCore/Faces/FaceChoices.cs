@@ -28,7 +28,7 @@ namespace ComplicatedCharactersCore.Faces
                 try
                 {
                     if (File.Exists(FilePath))
-                        _map = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(FilePath))
+                        _map = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(FilePath))
                                ?? new Dictionary<string, Dictionary<string, string>>();
                 }
                 catch (Exception e) { FacesPlugin.Log.LogWarning($"clip choices not read ({FilePath}): {e.Message}; starting empty"); }
@@ -79,7 +79,7 @@ namespace ComplicatedCharactersCore.Faces
             try
             {
                 string tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, Newtonsoft.Json.JsonConvert.SerializeObject(Map, Newtonsoft.Json.Formatting.Indented));
+                File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(Map, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                 if (File.Exists(FilePath)) File.Delete(FilePath);
                 File.Move(tmp, FilePath);
             }

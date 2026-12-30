@@ -85,10 +85,10 @@ namespace FemReshapeEverything
                     return;
                 }
                 _wanted = false;
-                if (InRaid())
+                if (InPlay())
                 {
-                    // Mid-raid loads are bots about to spawn: they put their clothes on at once, so those are built
-                    // when worn and a search now would only add a hitch.
+                    // Mid-raid and hideout loads are worn at once, so those are built when worn and a search now
+                    // would only add a hitch. Raid loading still prewarms: the world is not being played yet.
                     return;
                 }
                 _lastSearch = now;
@@ -97,10 +97,10 @@ namespace FemReshapeEverything
                 _findMs = _totalMs = _longestMs = 0.0;
                 _job = Search(known);
             }
-            else if (InRaid())
+            else if (InPlay())
             {
                 // A search begun while the raid loaded stops once it is played; the rest waits for the next quiet chance.
-                Plugin.Log.LogInfo($"Prewarm after {_jobReason}: stopped as the raid began, after {_frames} frames");
+                Plugin.Log.LogInfo($"Prewarm after {_jobReason}: stopped as play began, after {_frames} frames");
                 _job = null;
                 _wanted = true;
                 return;
@@ -130,6 +130,20 @@ namespace FemReshapeEverything
         {
             return Singleton<AbstractGame>.Instantiated && Singleton<AbstractGame>.Instance != null
                    && Singleton<AbstractGame>.Instance.Status == GameStatus.Started;
+        }
+
+        /// <summary>A raid or the hideout is being played: a full search of loaded outfits would hitch the frame.</summary>
+        private static bool InPlay()
+        {
+            if (InRaid())
+            {
+                return true;
+            }
+            if (!Singleton<GameWorld>.Instantiated || Singleton<GameWorld>.Instance == null)
+            {
+                return false;
+            }
+            return Singleton<GameWorld>.Instance.GetType().Name.IndexOf("Hideout", StringComparison.Ordinal) >= 0;
         }
 
         /// <summary>One search, stepped by Tick. Yields true after each object search, false after each smaller step.</summary>

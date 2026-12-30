@@ -87,6 +87,8 @@ namespace FemReshapeEverything
             public PlayerBody BoundBody;
             public SoftRig.Rig Rig;
             public float NextBoneCheck;
+            // The shape last written to this renderer, so a scan that changed nothing does not read the weights again.
+            public int WeightStamp;
         }
 
         private sealed class WatchState
@@ -134,6 +136,8 @@ namespace FemReshapeEverything
         private const float SagReach = 0.025f;
 
         private static readonly HashSet<PlayerBody> Bodies = new HashSet<PlayerBody>();
+        // Bodies whose clothes or gear just changed: read again on the next scan, even inside the scan interval.
+        private static readonly HashSet<PlayerBody> _dirty = new HashSet<PlayerBody>();
         // The bodies of the scan pass in progress, and where the last frame's time ran out: the next frame goes on from
         // there instead of reading every earlier body again.
         private static readonly List<PlayerBody> ScanOrder = new List<PlayerBody>();
@@ -213,6 +217,10 @@ namespace FemReshapeEverything
         public static void Touch(PlayerBody body)
         {
             Register(body);
+            if (body != null)
+            {
+                _dirty.Add(body);
+            }
             _nextScan = 0f;
             _touched = true;
         }
@@ -257,7 +265,7 @@ namespace FemReshapeEverything
                 }
                 _rebuildClearsCache = false;
                 _rebuildWipesDisk = false;
-                _nextScan = 0f;
+                Rescan();
             }
 
             if (!active)
@@ -402,6 +410,7 @@ namespace FemReshapeEverything
             _rebuildAt = Time.realtimeSinceStartup + 0.6f;
             _rebuildClearsCache |= clearCache || wipeDisk;
             _rebuildWipesDisk |= wipeDisk;
+            GearReader.InvalidateReads();
         }
 
         /// <summary>Sets every reshaped renderer's shape weights from the current settings.</summary>
@@ -413,6 +422,7 @@ namespace FemReshapeEverything
                 if (kv.Key != null && kv.Key.sharedMesh != null && GearFit.BaseOf(kv.Key.sharedMesh) == kv.Value.Fem.Mesh)
                 {
                     SetWeights(kv.Key, kv.Value.Fem, kv.Value.Skin);
+                    kv.Value.WeightStamp = WeightStamp(kv.Value, kv.Key);
                 }
             }
         }
@@ -671,6 +681,35 @@ namespace FemReshapeEverything
             }
         }
 
+        /// <summary>What SetWeights would write for this renderer. Same stamp: the weights already match.</summary>
+        private static int WeightStamp(Tracked t, SkinnedMeshRenderer smr)
+        {
+            var skin = t.Skin;
+            var r = Resolve(skin != null ? skin.Body : null);
+            unchecked
+            {
+                int h = _resolveVersion;
+                h = h * 31 + (skin != null && skin.Gear ? 1 : 0);
+                h = h * 31 + (int)(r.Intensity * 1000f);
+                h = h * 31 + (int)(r.Kept * 1000f);
+                h = h * 31 + (int)(r.Press * 1000f);
+                h = h * 31 + (int)(r.Contain * 1000f);
+                h = h * 31 + (int)(r.Bridge * 1000f);
+                h = h * 31 + (int)(r.Hang * 1000f);
+                h = h * 31 + (int)(r.Room * 1000f);
+                for (int i = 0; i < r.Sliders.Length; i++)
+                {
+                    h = h * 31 + (int)(r.Sliders[i] * 10f);
+                }
+                h = h * 31 + Plugin.BareSkinVersion;
+                if (t.Fem != null && smr != null)
+                {
+                    h = h * 31 + (IsBareSkin(smr, t.Fem) ? 1 : 0);
+                }
+                return h == 0 ? 1 : h;
+            }
+        }
+
         private static bool IsBareSkin(SkinnedMeshRenderer smr, FemMesh fem)
         {
             if (fem.BareSkinVersion != Plugin.BareSkinVersion)
@@ -715,15 +754,28 @@ namespace FemReshapeEverything
         /// <summary>Looks at every body again on the next frame.</summary>
         public static void Rescan()
         {
+            foreach (var body in Bodies)
+            {
+                if (body != null)
+                {
+                    _dirty.Add(body);
+                }
+            }
             _nextScan = 0f;
         }
 
-        private static BodyInfo ReadInfo(PlayerBody body)
+        private static BodyInfo ReadInfo(PlayerBody body, float now)
         {
             if (!Infos.TryGetValue(body, out var info))
             {
                 Infos[body] = info = new BodyInfo();
             }
+            bool dirty = _dirty.Remove(body);
+            if (!dirty && info.ReadAt > 0f && now < info.ReadAt + ScanInterval)
+            {
+                return info;
+            }
+            info.ReadAt = now;
             try
             {
                 GearReader.Read(body, info);
@@ -775,7 +827,7 @@ namespace FemReshapeEverything
                 {
                     continue;
                 }
-                var info = ReadInfo(body);
+                var info = ReadInfo(body, now);
                 // A retargeted body wears another character's meshes and bones: not reshaped, its gear fitted to her instead.
                 bool reshape = ShouldReshape(info);
                 bool her = RetargetCompat.IsRetargeted(body);
@@ -839,6 +891,10 @@ namespace FemReshapeEverything
             }
             if (!Skins.TryGetValue(skin, out var state))
             {
+                if (sw.Elapsed.TotalMilliseconds >= budget)
+                {
+                    return false;
+                }
                 Skins[skin] = state = Collect(body, skin);
             }
             state.Body = body; // pooled skins and gear move between bodies
@@ -847,7 +903,7 @@ namespace FemReshapeEverything
             {
                 return true;
             }
-            if (sw.ElapsedMilliseconds >= budget)
+            if (sw.Elapsed.TotalMilliseconds >= budget)
             {
                 return false;
             }
@@ -865,7 +921,8 @@ namespace FemReshapeEverything
                     state.NextTry = now + 1f;
                 }
             }
-            return true;
+            // One skin can take longer than the budget: stop here and go on next frame.
+            return sw.Elapsed.TotalMilliseconds < budget;
         }
 
         private static SkinState Collect(PlayerBody body, Component skin)
@@ -1175,6 +1232,7 @@ namespace FemReshapeEverything
             if (BindBones(smr, t, true))
             {
                 SetWeights(smr, fem, state);
+                t.WeightStamp = WeightStamp(t, smr);
             }
         }
 
@@ -1381,6 +1439,7 @@ namespace FemReshapeEverything
                             t.Rig = null;
                         }
                         t.BoundMesh = null;
+                        t.WeightStamp = 0;
                         t.Skin.Complete = false;
                         t.Skin.Attempts = 0;
                         continue;
@@ -1390,7 +1449,12 @@ namespace FemReshapeEverything
                 {
                     continue;
                 }
-                SetWeights(smr, t.Fem, t.Skin);
+                int stamp = WeightStamp(t, smr);
+                if (stamp != t.WeightStamp)
+                {
+                    SetWeights(smr, t.Fem, t.Skin);
+                    t.WeightStamp = stamp;
+                }
             }
             if (gone != null)
             {
@@ -1404,6 +1468,7 @@ namespace FemReshapeEverything
         private static void Prune()
         {
             Bodies.RemoveWhere(b => b == null);
+            _dirty.RemoveWhere(b => b == null);
             var deadBodies = new List<PlayerBody>();
             foreach (var body in Infos.Keys)
             {

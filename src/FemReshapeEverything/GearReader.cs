@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Comfort.Common;
 using EFT;
@@ -60,6 +61,10 @@ namespace FemReshapeEverything
         // This character's own shape variation: -1 to 1 per slider (regions, then shape sliders), fixed per profile.
         public readonly float[] Variation = new float[Regions.SliderCount];
         public string Seed;
+        // When the worn gear was last read, and the reading that was kept.
+        public float ReadAt;
+        public int GearSig;
+        public int ReadEpoch;
     }
 
     /// <summary>
@@ -96,9 +101,25 @@ namespace FemReshapeEverything
         private static bool _logged;
         private static bool _nameSearched;
         private static MethodInfo _localizedName;
+        // Goes up when a setting changes what a read keeps, so the next read does not reuse the old lists.
+        private static int _readEpoch;
+
+        internal static void InvalidateReads()
+        {
+            _readEpoch++;
+        }
 
         public static void Read(PlayerBody body, BodyInfo info)
         {
+            Identify(body, info);
+            int sig = Signature(body);
+            if (info.GearSig == sig && info.ReadEpoch == _readEpoch && info.ReadAt > 0f)
+            {
+                return;
+            }
+            info.GearSig = sig;
+            info.ReadEpoch = _readEpoch;
+
             info.Armor = info.Rig = info.Headwear = false;
             info.Gear.Clear();
             info.GearSlots.Clear();
@@ -106,7 +127,6 @@ namespace FemReshapeEverything
             info.FaceGear.Clear();
             info.EyeGear.Clear();
             info.GearMod.Clear();
-            Identify(body, info);
             string seed = info.ProfileId ?? "body" + body.GetInstanceID();
             if (info.Seed != seed)
             {
@@ -489,6 +509,55 @@ namespace FemReshapeEverything
                 return Group.Pmcs;
             }
             return Array.IndexOf(ScavRoles, role) >= 0 ? Group.Scavs : Group.Other;
+        }
+
+        /// <summary>What is worn, in one number. The same number: the lists from the last read still hold.</summary>
+        private static int Signature(PlayerBody body)
+        {
+            unchecked
+            {
+                int h = 17;
+                if (body.BodySkins != null)
+                {
+                    foreach (var kv in body.BodySkins)
+                    {
+                        if (kv.Key == EBodyModelPart.Body && kv.Value is Component skin && skin != null)
+                        {
+                            h = h * 31 + skin.GetInstanceID();
+                            break;
+                        }
+                    }
+                }
+                if (Bare.TryGetValue(body, out var hidden) && hidden != null)
+                {
+                    foreach (var slot in hidden)
+                    {
+                        h = h * 31 + (int)slot;
+                    }
+                }
+                var views = body.SlotViews;
+                if (views == null)
+                {
+                    return h;
+                }
+                foreach (var view in views.Where(v => v != null))
+                {
+                    h = h * 31 + (int)view.EquipmentSlot;
+                    var item = view.ContainedItem?.Value;
+                    h = h * 31 + (item != null ? item.Id.GetHashCode() : 0);
+                    var model = view.ParentedModel?.Value;
+                    h = h * 31 + (model != null ? model.GetInstanceID() : 0);
+                    if (view.Dresses == null)
+                    {
+                        continue;
+                    }
+                    foreach (var dress in view.Dresses)
+                    {
+                        h = h * 31 + (dress != null ? dress.GetInstanceID() : 0);
+                    }
+                }
+                return h == 0 ? 1 : h;
+            }
         }
 
         /// <summary>Bots say so in IsAI; Fika's copies of bots run by the host say so in IsObservedAI.</summary>

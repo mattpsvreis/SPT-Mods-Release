@@ -4,6 +4,7 @@
 
 - SPT 5.0 port. Needs SPT ~5.0.0.
 - The RESHAPE tab is added to the Character screen on IL2CPP, stays in the tab row, and opens its page.
+- Frame time in the hideout and in raid: the reshape no longer searches every loaded object for the Character screen, and it leaves a shape alone once the clothes and the sliders have not changed.
 
 ## 1.0.1
 

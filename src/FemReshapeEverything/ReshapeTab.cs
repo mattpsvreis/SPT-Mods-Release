@@ -474,6 +474,16 @@ namespace FemReshapeEverything
         }
 
         private static float _nextWatch;
+        private static InventoryScreen _seenScreen;
+
+        /// <summary>The Show patches hand over the screen they ran on, so the watch does not search the scene for it.</summary>
+        internal static void NoteScreen(InventoryScreen screen)
+        {
+            if (screen != null)
+            {
+                _seenScreen = screen;
+            }
+        }
 
         /// <summary>Adds the tab if the Character screen is open and a Show patch did not run.</summary>
         internal static void WatchOpenScreen()
@@ -482,8 +492,9 @@ namespace FemReshapeEverything
             {
                 return;
             }
-            _nextWatch = Time.realtimeSinceStartup + 0.25f;
             var screen = FindOpenScreen();
+            // Closed: look again in a second. Open: keep the tab in place every quarter second.
+            _nextWatch = Time.realtimeSinceStartup + (screen == null ? 1f : 0.25f);
             if (screen == null)
             {
                 return;
@@ -501,17 +512,20 @@ namespace FemReshapeEverything
 
         static InventoryScreen FindOpenScreen()
         {
+            if (_madeFor != null && _madeFor.isActiveAndEnabled)
+            {
+                return _madeFor;
+            }
+            if (_seenScreen != null && _seenScreen.isActiveAndEnabled)
+            {
+                return _seenScreen;
+            }
+            // Active screens only. FindObjectsOfTypeAll walks every loaded object and hitches the frame.
             var screen = Object.FindObjectOfType<InventoryScreen>();
             if (screen != null && screen.isActiveAndEnabled)
             {
+                _seenScreen = screen;
                 return screen;
-            }
-            foreach (var found in Resources.FindObjectsOfTypeAll<InventoryScreen>())
-            {
-                if (found != null && found.isActiveAndEnabled)
-                {
-                    return found;
-                }
             }
             return null;
         }
@@ -585,6 +599,7 @@ namespace FemReshapeEverything
             [SPTushonka.Reflection.Patching.PatchPrefix]
             public static void Prefix(InventoryScreen __instance)
             {
+                ReshapeTab.NoteScreen(__instance);
                 ReshapeTab.ForgetUnsafeSavedTab(__instance);
                 ReshapeTab.Ensure(__instance);
             }
@@ -615,6 +630,7 @@ namespace FemReshapeEverything
             [SPTushonka.Reflection.Patching.PatchPrefix]
             public static void Prefix(InventoryScreen __instance)
             {
+                ReshapeTab.NoteScreen(__instance);
                 ReshapeTab.ForgetUnsafeSavedTab(__instance);
             }
 

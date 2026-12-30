@@ -1,6 +1,6 @@
 # Building
 
-The server part is one small DLL. It needs the .NET 10 SDK and an SPT 4.1.6 install to reference.
+The server part is one small DLL. It needs the .NET 10 SDK and an SPT 5.0 install to reference.
 
 1. Build:
    ```

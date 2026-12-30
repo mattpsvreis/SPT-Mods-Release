@@ -1,6 +1,6 @@
 // Server part of DLC - COD Head Pack 1: registers the heads in db/CustomHeads with WTT-CommonLib.
 // WTT-CommonLib is found at runtime rather than referenced at build time, so the pack works with any
-// WTT-CommonLib 3.0.x instead of only the exact version it was built against.
+// WTT-CommonLib 4.0.x instead of only the exact version it was built against.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,13 +22,13 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "DLC - COD Head Pack 1";
     public string Author { get; init; } = "TRAPPUSS";
     public List<string>? Contributors { get; init; }
-    public Version Version { get; init; } = new("1.0.1");
-    public Range SptVersion { get; init; } = new("~4.1.6");
+    public Version Version { get; init; } = new("3.0.0");
+    public Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, Range>? ModDependencies { get; init; } = new()
     {
-        { "com.wtt.commonlib", new Range("~3.0.3") }
+        { "com.wtt.commonlib", new Range("~4.0.0") }
     };
     public string? Url { get; init; } = "https://github.com/trappuss/SPT-Mods-Release";
     public string License { get; init; } = "MIT";
@@ -60,7 +60,7 @@ public class HeadPackMod(IServiceProvider services) : IOnLoad
                 && m.GetParameters().Skip(1).All(p => p.HasDefaultValue));
         if (create == null)
             throw new InvalidOperationException(
-                "DLC - COD Head Pack 1 could not find WTT-CommonLib's head service. Install WTT-CommonLib 3.0.x.");
+                "DLC - COD Head Pack 1 could not find WTT-CommonLib's head service. Install WTT-CommonLib 4.0.x.");
 
         object?[] args = create.GetParameters()
             .Select((p, i) => i == 0 ? assembly : p.DefaultValue)

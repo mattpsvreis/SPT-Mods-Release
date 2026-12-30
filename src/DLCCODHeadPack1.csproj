@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>DLCCODHeadPack1</AssemblyName>
     <RootNamespace>DLCCODHeadPack1</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>3.0.0</Version>
     <OutputType>Library</OutputType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -16,11 +16,15 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GameDir Condition="'$(GameDir)' == ''">D:\SPT_5.0</GameDir>
+    <SptRuntime Condition="'$(SptRuntime)' == ''">$(GameDir)\SPT_Runtime</SptRuntime>
   </PropertyGroup>
   <Import Project="build.local.props" Condition="Exists('build.local.props')" />
   <ItemGroup>
-    <Reference Include="SPTarkov.Server.Core"><HintPath>$(SptRuntime)\SPTarkov.Server.Core.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="SPTarkov.DI"><HintPath>$(SptRuntime)\SPTarkov.DI.dll</HintPath><Private>false</Private></Reference>
+    <PackageReference Include="SPTushonka.DI" Version="5.0.1" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.1" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="SemanticVersioning"><HintPath>$(SptRuntime)\SemanticVersioning.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>

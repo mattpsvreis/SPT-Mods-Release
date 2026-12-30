@@ -61,8 +61,8 @@ Each head's in-game name ends with its game's tag, for example "Valeria Default 
 
 ## Requirements
 
-- SPT 4.1.6 or newer 4.1
-- WTT-CommonLib 3.0.x
+- SPT 5.0
+- WTT-CommonLib 4.0.x
 - Optional: Complicated Characters Core, for face animations, hair physics and head tracking on these heads.
 - Optional: Fem Reshape Everything, for its CATALOGUE tab and gear fit.
 

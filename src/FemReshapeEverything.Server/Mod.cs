@@ -21,8 +21,8 @@ public sealed record ModMetadata : IModMetadata
     public string Name { get; init; } = "FemReshapeEverything";
     public string Author { get; init; } = "TRAPPUSS";
     public List<string>? Contributors { get; init; }
-    public Version Version { get; init; } = new("1.0.1");
-    public Range SptVersion { get; init; } = new("~4.1.0");
+    public Version Version { get; init; } = new("3.0.0");
+    public Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; } = false;
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, Range>? ModDependencies { get; init; }
@@ -68,7 +68,7 @@ public sealed class HeadRouter(JsonUtil jsonUtil, HeadSaver saver) : StaticRoute
     new RouteAction<HeadRequest>("/fem/head",
         async (url, info, sessionId, output, ct) => await saver.Save(sessionId, info)),
     new RouteAction<HeadRequest>("/fem/hello",
-        (url, info, sessionId, output, ct) => new ValueTask<string>(jsonUtil.Serialize(new { ok = true, version = "1.0.1", head = true })!))
+        (url, info, sessionId, output, ct) => new ValueTask<string>(jsonUtil.Serialize(new { ok = true, version = "3.0.0", head = true })!))
 ])
 {
 }
@@ -119,7 +119,7 @@ public sealed class HeadSaver(
             return Fail("the head is not unlocked for this character");
         }
         pmc.Customization.Head = id;
-        await saveServer.SaveProfileAsync(sessionId);
+        await saveServer.SaveProfileAsync(sessionId, CancellationToken.None);
         logger.Debug("[Fem] head " + id + " (" + head.Name + ") worn");
         return jsonUtil.Serialize(new { ok = true })!;
     }
@@ -205,7 +205,7 @@ public sealed class Equipper(
         var gone = new HashSet<Item>(deleted);
         items.RemoveAll(gone.Contains);
         items.AddRange(added);
-        await saveServer.SaveProfileAsync(sessionId);
+        await saveServer.SaveProfileAsync(sessionId, CancellationToken.None);
 
         logger.Debug("[Fem] equipped " + template.Name + " (" + tpl + ") to " + request.Slot + ": " + added.Count + " item(s) added, " +
                     deleted.Count + " deleted" + (old != null ? " (was " + old.Template + " with " + (deleted.Count - 1) + " inside)" : ""));

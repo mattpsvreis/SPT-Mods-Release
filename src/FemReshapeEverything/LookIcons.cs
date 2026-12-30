@@ -11,7 +11,7 @@ using EFT;
 using EFT.Customization;
 using EFT.InventoryLogic;
 using EFT.PlayerIcons;
-using Newtonsoft.Json;
+using Il2CppInterop.Runtime.Injection;
 using PlayerIcons;
 using UnityEngine;
 
@@ -38,6 +38,14 @@ namespace FemReshapeEverything
         /// </summary>
         private sealed class BodyIcons : PlayerIconCreator
         {
+            public BodyIcons(IntPtr pointer) : base(pointer) { }
+
+            public BodyIcons() : base(ClassInjector.DerivedConstructorPointer<BodyIcons>())
+            {
+                ClassInjector.DerivedConstructorBody(this);
+                ClassInjector.InvokeBaseConstructor<PlayerIconCreator>(this);
+            }
+
             // The game's constructor reads the folder and camera name, so they are set by field initializers (which run
             // before it) from the values NewBody leaves here.
             private static string _nextFolder;
@@ -59,13 +67,13 @@ namespace FemReshapeEverything
 
             public override string IconCameraName => _game ? base.IconCameraName : "IconCamera";
 
-            public override void PoseModelByBounds(GameObject model, Camera camera, in Bounds bounds)
+            public override void PoseModelByBounds(GameObject model, Camera camera, ref Bounds bounds)
             {
                 if (_path == null)
                 {
                     _path = camera.renderingPath;
                 }
-                base.PoseModelByBounds(model, camera, bounds);
+                base.PoseModelByBounds(model, camera, ref bounds);
                 if (!_game)
                 {
                     // The item camera keeps its own rendering path.
@@ -85,7 +93,7 @@ namespace FemReshapeEverything
             {
                 if (_itemLights == null)
                 {
-                    var own = light_0 ?? new Light[0];
+                    var own = _renderCamera != null && _renderCamera._cameraLights != null ? Il2CppCompat.ToManaged(_renderCamera._cameraLights) : new Light[0];
                     var lights = new List<Light>();
                     var item = Resources.Load<Camera>("IconCamera");
                     if (item != null)
@@ -124,7 +132,7 @@ namespace FemReshapeEverything
                             }
                         }
                         // The picture maker turns on these, and only these, before each picture.
-                        light_0 = _itemLights;
+                        if (_renderCamera != null) _renderCamera._cameraLights = _itemLights;
                     }
                 }
             }
@@ -148,7 +156,13 @@ namespace FemReshapeEverything
         private sealed class HandIcons : ClothingIconCreator
         {
             public override string Folder => "FemReshapeHands" + (HandTilt == 0f ? "4" : "5t" + Mathf.RoundToInt(HandTilt));
-            public HandIcons(IEasyAssets assets) : base(assets) { }
+            public HandIcons(IntPtr pointer) : base(pointer) { }
+
+            public HandIcons(IEasyAssets assets) : base(ClassInjector.DerivedConstructorPointer<HandIcons>())
+            {
+                ClassInjector.DerivedConstructorBody(this);
+                ClassInjector.InvokeBaseConstructor<ClothingIconCreator>(this, assets);
+            }
 
             // Where to look (in the mesh's own space) and how much to show, for the piece being drawn now.
             private Vector3 _focus;
@@ -157,7 +171,12 @@ namespace FemReshapeEverything
             private static int _logged;
             private readonly List<GameObject> _extra = new List<GameObject>();
 
-            public override async Task<RenderModelResult> RenderModel(CustomizationClothing clothing, SpriteFactory spriteFactory)
+            public override Il2CppSystem.Threading.Tasks.Task<RenderModelResult> RenderModel(CustomizationClothing clothing, SpriteFactory spriteFactory)
+            {
+                return RenderModelManaged(clothing, spriteFactory).ToIl2Cpp();
+            }
+
+            private async Task<RenderModelResult> RenderModelManaged(CustomizationClothing clothing, SpriteFactory spriteFactory)
             {
                 var asset = _easyAssets.GetAsset<GameObject>(clothing.Prefab.path, clothing.Prefab.rcid);
                 var skins = asset != null ? asset.GetComponentsInChildren<SkinnedMeshRenderer>(true) : new SkinnedMeshRenderer[0];
@@ -179,7 +198,7 @@ namespace FemReshapeEverything
                 }
                 while (_containerIsBusy)
                 {
-                    await JobScheduler.Yield();
+                    await Task.Yield();
                 }
                 _containerIsBusy = true;
                 try
@@ -205,7 +224,7 @@ namespace FemReshapeEverything
                                            (_framed ? $"framed on the right hand at {_focus}" : "no right hand found, whole piece"));
                     }
                     // No pivot: the framing below is used for every piece.
-                    var sprite = await spriteFactory(_clothingMeshContainer, null);
+                    var sprite = await spriteFactory.Invoke(_clothingMeshContainer, null).AsManaged();
                     return new RenderModelResult { sprite = sprite, zeroMipWasLoaded = true };
                 }
                 finally
@@ -219,7 +238,7 @@ namespace FemReshapeEverything
                 }
             }
 
-            public override void PoseModelByBounds(GameObject model, Camera camera, in Bounds bounds)
+            public override void PoseModelByBounds(GameObject model, Camera camera, ref Bounds bounds)
             {
                 // Turned about the camera's own sideways line, so the camera looks down onto the back of the hand and
                 // the fingers and the glove show together.
@@ -359,16 +378,16 @@ namespace FemReshapeEverything
                     materials.Add(new MeshMaterialSetting { meshType = m.meshType, isChanged = false, specularityMesh = m.specularityMesh, glossnessMesh = m.glossnessMesh });
                 }
             }
-            settings.meshMaterialSettings = materials;
+            settings.meshMaterialSettings = materials.ToIl2CppList();
             creator._settings = settings;
             creator._materialChanger = new PlayerIconCreatorMaterialChanger(settings);
         }
 
         private static readonly Dictionary<(Framing, bool), PlayerIconCreator> Creators = new Dictionary<(Framing, bool), PlayerIconCreator>();
-        private static readonly Dictionary<(Framing, bool), Task> Ready = new Dictionary<(Framing, bool), Task>();
+        private static readonly Dictionary<(Framing, bool), Il2CppSystem.Threading.Tasks.Task> Ready = new Dictionary<(Framing, bool), Il2CppSystem.Threading.Tasks.Task>();
         private static HandIcons _hands;
-        private static Task _handsReady;
-        private static readonly Dictionary<string, Task> HandBundles = new Dictionary<string, Task>();
+        private static Il2CppSystem.Threading.Tasks.Task _handsReady;
+        private static readonly Dictionary<string, Il2CppSystem.Threading.Tasks.Task> HandBundles = new Dictionary<string, Il2CppSystem.Threading.Tasks.Task>();
         private static readonly List<DependencyGraph<IEasyBundle>.Token> HandTokens = new List<DependencyGraph<IEasyBundle>.Token>();
         private static bool _failed;
 
@@ -423,7 +442,7 @@ namespace FemReshapeEverything
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(kv.Value));
-                    SavedSettings.WriteWhole(kv.Value, JsonConvert.SerializeObject(Stamps[kv.Key]));
+                    SavedSettings.WriteWhole(kv.Value, Il2CppCompat.Json(Stamps[kv.Key]));
                 }
                 catch (Exception ex)
                 {
@@ -454,7 +473,7 @@ namespace FemReshapeEverything
                     stamps = new Dictionary<int, string>();
                     if (File.Exists(file))
                     {
-                        stamps = JsonConvert.DeserializeObject<Dictionary<int, string>>(File.ReadAllText(file)) ?? stamps;
+                        stamps = Il2CppCompat.JsonRead<Dictionary<int, string>>(File.ReadAllText(file)) ?? stamps;
                     }
                     Stamps[key] = stamps;
                 }
@@ -530,7 +549,7 @@ namespace FemReshapeEverything
                 string path = clothing.Prefab.path;
                 if (!HandBundles.TryGetValue(path, out var loaded))
                 {
-                    var token = assets.Retain(new[] { path });
+                    var token = assets.Retain(new[] { path }.ToIl2CppList());
                     HandTokens.Add(token);
                     loaded = EasyAssetsExtensions.LoadBundles(token);
                     HandBundles[path] = loaded;

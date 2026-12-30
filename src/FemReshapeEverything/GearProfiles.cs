@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BepInEx.Configuration;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace FemReshapeEverything
@@ -99,7 +98,7 @@ namespace FemReshapeEverything
             }
             try
             {
-                _profiles = JsonConvert.DeserializeObject<Dictionary<string, GearProfile>>(File.ReadAllText(_path))
+                _profiles = Il2CppCompat.JsonRead<Dictionary<string, GearProfile>>(File.ReadAllText(_path))
                             ?? new Dictionary<string, GearProfile>();
                 Plugin.Log.LogInfo($"Outfit profiles: {_profiles.Count}");
             }
@@ -120,8 +119,7 @@ namespace FemReshapeEverything
             _saveAt = -1f;
             try
             {
-                var text = JsonConvert.SerializeObject(_profiles, Formatting.Indented,
-                    new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+                var text = Il2CppCompat.JsonIndented(_profiles, true);
                 SavedSettings.WriteWhole(_path, text);
             }
             catch (Exception ex)
@@ -195,7 +193,7 @@ namespace FemReshapeEverything
         /// <summary>All profiles as text, for the page's Undo.</summary>
         public static string State()
         {
-            return JsonConvert.SerializeObject(_profiles, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+            return Il2CppCompat.JsonIndented(_profiles, true);
         }
 
         /// <summary>Puts back profiles taken with State.</summary>
@@ -205,7 +203,7 @@ namespace FemReshapeEverything
             {
                 return;
             }
-            _profiles = JsonConvert.DeserializeObject<Dictionary<string, GearProfile>>(state) ?? new Dictionary<string, GearProfile>();
+            _profiles = Il2CppCompat.JsonRead<Dictionary<string, GearProfile>>(state) ?? new Dictionary<string, GearProfile>();
             Changed();
         }
 

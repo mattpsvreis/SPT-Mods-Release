@@ -9,6 +9,7 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.Settings;
 using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -40,6 +41,9 @@ namespace FemReshapeEverything
         // The tab made for a screen, kept so that a screen whose list was made again without it gets the same tab back.
         private static Tab _made;
         private static InventoryScreen _madeFor;
+        // The controller handed to the tab. InventoryScreen.CreateTabController only knows the game's own tabs,
+        // and opening the screen on this key throws unless it can return this controller.
+        internal static ITabController Controller;
 
         /// <summary>The Character screen the tab was last added to, while it is open.</summary>
         internal static InventoryScreen OpenScreen => _madeFor != null && _madeFor.isActiveAndEnabled ? _madeFor : null;
@@ -47,15 +51,35 @@ namespace FemReshapeEverything
         /// <summary>Adds the tab to a Character screen that does not have it yet, after its last tab.</summary>
         internal static void Ensure(InventoryScreen screen)
         {
+            if (_failed || screen == null)
+            {
+                return;
+            }
             var tabs = screen._tabDictionary;
-            if (_failed || tabs == null || !tabs.TryGetValue(EInventoryTab.Notes, out var tasks))
+            if (tabs == null || !tabs.TryGetValue(EInventoryTab.Customization, out var tasks))
             {
                 return;
             }
             bool mine(Tab t) => t != null && t.GetComponent<TabPin>() != null;
-            if (tabs.Any(kv => mine(kv.Value)))
+            Tab held = null;
+            foreach (var kv in tabs)
             {
+                if (mine(kv.Value))
+                {
+                    held = kv.Value;
+                    break;
+                }
+            }
+            if (held != null && held.gameObject != null)
+            {
+                ShowHeld(held);
+                JoinGroup(screen);
                 return;
+            }
+            if (_made != null && _made.gameObject == null)
+            {
+                _made = null;
+                _madeFor = null;
             }
             // The first key no other tab holds.
             int key = KeyBase;
@@ -68,7 +92,7 @@ namespace FemReshapeEverything
                 Plugin.Log.LogInfo($"Reshape tab: key {(int)Key} is held by another tab, using {key}");
                 Key = (EInventoryTab)key;
             }
-            if (_made != null && _madeFor == screen)
+            if (_made != null && _madeFor == screen && _made.gameObject != null)
             {
                 // The screen's list was made again without the tab (another mod rebuilt it): the same tab goes back in.
                 var again = new Dictionary<EInventoryTab, Tab>();
@@ -77,7 +101,9 @@ namespace FemReshapeEverything
                     again[kv.Key] = kv.Value;
                 }
                 again[Key] = _made;
-                screen._tabDictionary = again;
+                screen._tabDictionary = again.ToIl2CppDictionary();
+                ShowHeld(_made);
+                JoinGroup(screen);
                 Plugin.Log.LogInfo("Reshape tab put back in the Character screen's tabs");
                 return;
             }
@@ -115,8 +141,12 @@ namespace FemReshapeEverything
                     ordered[kv.Key] = kv.Value;
                 }
                 ordered[Key] = tab;
-                tab.Init(new ReshapePage(screen, tasks));
-                screen._tabDictionary = ordered;
+                var page = new ReshapePage(screen, tasks);
+                Controller = Il2CppTabController.Bind(page.Show, page.TryHide);
+                tab.Init(Controller);
+                screen._tabDictionary = ordered.ToIl2CppDictionary();
+                ShowHeld(tab);
+                JoinGroup(screen);
                 Plugin.Log.LogInfo("Reshape tab added to the Character screen");
             }
             catch (Exception ex)
@@ -153,8 +183,8 @@ namespace FemReshapeEverything
                     return false;
                 }
                 var appType = AccessTools.TypeByName("EFT.TarkovApplication");
-                var app = appType != null ? Object.FindObjectOfType(appType) : null;
-                var menu = app != null ? AccessTools.Field(appType, "_menuOperation")?.GetValue(app) : null;
+                var app = appType != null ? Object.FindObjectOfType(appType.ToIl2Cpp()) : null;
+                var menu = app != null ? Il2CppCompat.GetValue(Il2CppCompat.Field(appType, "_menuOperation"), app) : null;
                 var show = menu?.GetType().GetMethods(AccessTools.all)
                     .FirstOrDefault(m => m.Name == "ShowScreen" && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType.IsEnum);
                 if (show == null)
@@ -206,6 +236,13 @@ namespace FemReshapeEverything
         {
             text.LocalizationKey = "{0}";
             text.SetFormatValues(value);
+            foreach (var label in text.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (label != null)
+                {
+                    label.text = value;
+                }
+            }
         }
 
         private static float X(Component c) => ((RectTransform)c.transform).anchoredPosition.x;
@@ -216,7 +253,6 @@ namespace FemReshapeEverything
             var parts = new List<string>();
             var layout = row.GetComponent<LayoutGroup>();
             parts.Add($"{row.name} {(row.gameObject.activeInHierarchy ? "on" : "off")}, layout {(layout == null ? "none" : layout.GetType().Name + (layout.enabled ? "" : " (off)"))}, {((RectTransform)row).rect.width:0} px wide");
-            var corners = new Vector3[4];
             for (int i = 0; i < row.childCount; i++)
             {
                 var child = row.GetChild(i) as RectTransform;
@@ -224,7 +260,7 @@ namespace FemReshapeEverything
                 {
                     continue;
                 }
-                child.GetWorldCorners(corners);
+                var corners = Il2CppCompat.WorldCorners(child);
                 parts.Add($"{child.name} {(child.gameObject.activeSelf ? "on" : "off")} at {child.anchoredPosition.x:0} (screen x {corners[0].x:0}-{corners[2].x:0} of {Screen.width})");
             }
             return string.Join("; ", parts);
@@ -240,14 +276,23 @@ namespace FemReshapeEverything
             {
                 yield return null;
             }
-            if (screen == null || screen._tabDictionary == null || !screen._tabDictionary.TryGetValue(Key, out var tab) || tab == null
-                || !screen._tabDictionary.TryGetValue(EInventoryTab.Notes, out var tasks) || tasks == null)
+            if (screen != null && (screen._tabDictionary == null || !screen._tabDictionary.ContainsKey(Key)))
             {
+                Ensure(screen);
+                JoinGroup(screen);
+            }
+            if (screen == null || screen._tabDictionary == null || !screen._tabDictionary.TryGetValue(Key, out var tab) || tab == null
+                || !screen._tabDictionary.TryGetValue(EInventoryTab.Customization, out var tasks) || tasks == null)
+            {
+                Plugin.Log.LogWarning("Reshape tab is still missing after the Character screen opened");
                 yield break;
             }
-            var corners = new Vector3[4];
-            ((RectTransform)tab.transform).GetWorldCorners(corners);
-            bool onScreen = corners[2].x > 0f && corners[0].x < Screen.width && corners[2].y > 0f && corners[0].y < Screen.height;
+            var corners = Il2CppCompat.WorldCorners((RectTransform)tab.transform);
+            var canvas = tab.GetComponentInParent<Canvas>();
+            var eventCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector2 corner0 = RectTransformUtility.WorldToScreenPoint(eventCamera, corners[0]);
+            Vector2 corner2 = RectTransformUtility.WorldToScreenPoint(eventCamera, corners[2]);
+            bool onScreen = corner2.x > 0f && corner0.x < Screen.width && corner2.y > 0f && corner0.y < Screen.height;
             if (!_rowLogged || !tab.gameObject.activeInHierarchy || !onScreen)
             {
                 _rowLogged = true;
@@ -276,13 +321,14 @@ namespace FemReshapeEverything
         /// </summary>
         internal sealed class TabPin : MonoBehaviour
         {
+            public TabPin(System.IntPtr pointer) : base(pointer) { }
+
             public float Step;
             public RectTransform Back;
 
             private bool _placed, _atEnd;
             private float _intended, _lastSet;
             private readonly List<RectTransform> _row = new List<RectTransform>();
-            private readonly Vector3[] _corners = new Vector3[4];
 
             private void LateUpdate()
             {
@@ -353,18 +399,19 @@ namespace FemReshapeEverything
                 float want = Right(last) + gap;
                 _intended = want;
 
-                // Never past BACK or the screen's right edge.
+                // Never past BACK or the screen's right edge. Local points, because GetWorldCorners
+                // does not fill a managed array on this build and a zero corner clamps the tab off the left.
                 float limit = float.MaxValue;
                 var canvas = bar.GetComponentInParent<Canvas>();
-                if (canvas != null && canvas.rootCanvas != null)
+                if (canvas != null && canvas.rootCanvas != null && canvas.rootCanvas.transform is RectTransform root)
                 {
-                    ((RectTransform)canvas.rootCanvas.transform).GetWorldCorners(_corners);
-                    limit = bar.InverseTransformPoint(_corners[2]).x;
+                    Vector3 right = root.TransformPoint(new Vector3(root.rect.xMax, 0f, 0f));
+                    limit = bar.InverseTransformPoint(right).x;
                 }
                 if (Back != null && Back.gameObject.activeInHierarchy)
                 {
-                    Back.GetWorldCorners(_corners);
-                    limit = Mathf.Min(limit, bar.InverseTransformPoint(_corners[0]).x - 8f);
+                    Vector3 backLeft = Back.TransformPoint(new Vector3(Back.rect.xMin, Back.rect.center.y, 0f));
+                    limit = Mathf.Min(limit, bar.InverseTransformPoint(backLeft).x - 8f);
                 }
                 float myWidth = Right(me) - Left(me);
                 bool atEnd = want + myWidth > limit;
@@ -398,38 +445,243 @@ namespace FemReshapeEverything
         }
 
         private static bool _rowLogged;
+
+        /// <summary>Puts the Reshape tab into the screen's tab group when the group was built before the tab existed.</summary>
+        internal static void JoinGroup(InventoryScreen screen)
+        {
+            if (screen == null || _made == null || screen._tabs == null)
+            {
+                return;
+            }
+            var group = screen._tabs;
+            var current = group._tabs;
+            int count = current == null ? 0 : current.Length;
+            for (int i = 0; i < count; i++)
+            {
+                if (current[i] != null && current[i].Pointer == _made.Pointer)
+                {
+                    return;
+                }
+            }
+            var next = new Il2CppReferenceArray<Tab>(count + 1);
+            for (int i = 0; i < count; i++)
+            {
+                next[i] = current[i];
+            }
+            next[count] = _made;
+            group._tabs = next;
+            Plugin.Log.LogInfo("Reshape tab joined the Character screen tab group");
+        }
+
+        private static float _nextWatch;
+
+        /// <summary>Adds the tab if the Character screen is open and a Show patch did not run.</summary>
+        internal static void WatchOpenScreen()
+        {
+            if (Time.realtimeSinceStartup < _nextWatch)
+            {
+                return;
+            }
+            _nextWatch = Time.realtimeSinceStartup + 0.25f;
+            var screen = FindOpenScreen();
+            if (screen == null)
+            {
+                return;
+            }
+            Ensure(screen);
+            JoinGroup(screen);
+            if (!_laterStarted && screen.isActiveAndEnabled)
+            {
+                _laterStarted = true;
+                screen.StartCoroutine(CheckLater(screen));
+            }
+        }
+
+        private static bool _laterStarted;
+
+        static InventoryScreen FindOpenScreen()
+        {
+            var screen = Object.FindObjectOfType<InventoryScreen>();
+            if (screen != null && screen.isActiveAndEnabled)
+            {
+                return screen;
+            }
+            foreach (var found in Resources.FindObjectsOfTypeAll<InventoryScreen>())
+            {
+                if (found != null && found.isActiveAndEnabled)
+                {
+                    return found;
+                }
+            }
+            return null;
+        }
+
+        static void ShowHeld(Tab tab)
+        {
+            if (tab == null || tab.gameObject == null)
+            {
+                return;
+            }
+            if (!tab.gameObject.activeSelf)
+            {
+                tab.gameObject.SetActive(true);
+            }
+            var pin = tab.GetComponent<TabPin>();
+            if (pin != null)
+            {
+                pin.Place();
+            }
+        }
+
+        internal static void ForgetUnsafeSavedTab(InventoryScreen screen)
+        {
+            if (screen == null)
+            {
+                return;
+            }
+            try
+            {
+                var controller = screen.ScreenController;
+                if (controller == null)
+                {
+                    return;
+                }
+                var last = controller.LastSelectedTab;
+                bool listed = screen._tabDictionary != null && screen._tabDictionary.ContainsKey(Key);
+                if (last.HasValue && last.Value == Key && (Controller == null || !listed))
+                {
+                    controller._LastSelectedTab_k__BackingField = default;
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning("Reshape tab: could not clear the saved tab (" + ex.Message + ")");
+            }
+        }
     }
 
-    [HarmonyPatch]
     internal static class ReshapeTabPatch
     {
+        public static void Enable()
+        {
+            if (TargetMethod() == null) throw new Exception("InventoryScreen.Show with 10 parameters not found");
+            new ShowPatch().Enable();
+            new ControllerShowPatch().Enable();
+            new InitTabsPatch().Enable();
+            new ControllerPatch().Enable();
+            new ClickPatch().Enable();
+        }
+
         private static MethodBase TargetMethod()
         {
             return AccessTools.GetDeclaredMethods(typeof(InventoryScreen))
                 .FirstOrDefault(m => m.Name == nameof(InventoryScreen.Show) && m.GetParameters().Length == 10);
         }
 
-        private static bool Prepare() => TargetMethod() != null;
-
-        private static void Prefix(InventoryScreen __instance)
+        private sealed class ShowPatch : SPTushonka.Reflection.Patching.ModulePatch
         {
-            ReshapeTab.Ensure(__instance);
-            // Without the tab, never reopen on it.
-            if (__instance._tabDictionary != null && !__instance._tabDictionary.ContainsKey(ReshapeTab.Key))
+            protected override MethodBase GetTargetMethod() => TargetMethod();
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            public static void Prefix(InventoryScreen __instance)
             {
-                var last = Traverse.Create(__instance).Field("ScreenController").Property("LastSelectedTab");
-                if (last.GetValue() is EInventoryTab tab && tab == ReshapeTab.Key)
+                ReshapeTab.ForgetUnsafeSavedTab(__instance);
+                ReshapeTab.Ensure(__instance);
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            public static void Postfix(InventoryScreen __instance)
+            {
+                if (__instance == null)
                 {
-                    last.SetValue(null);
+                    return;
+                }
+                // Show builds the tab list. The prefix often runs before that list exists.
+                ReshapeTab.Ensure(__instance);
+                ReshapeTab.JoinGroup(__instance);
+                if (__instance.isActiveAndEnabled)
+                {
+                    __instance.StartCoroutine(ReshapeTab.CheckLater(__instance));
                 }
             }
         }
 
-        private static void Postfix(InventoryScreen __instance)
+        // The game opens the Character screen through this Show. The 10-argument Show is private and may not be the call that runs.
+        private sealed class ControllerShowPatch : SPTushonka.Reflection.Patching.ModulePatch
         {
-            if (__instance != null && __instance.isActiveAndEnabled)
+            protected override MethodBase GetTargetMethod() =>
+                AccessTools.DeclaredMethod(typeof(InventoryScreen), nameof(InventoryScreen.Show), new[] { typeof(InventoryScreen.InventoryScreenController) });
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            public static void Prefix(InventoryScreen __instance)
             {
-                __instance.StartCoroutine(ReshapeTab.CheckLater(__instance));
+                ReshapeTab.ForgetUnsafeSavedTab(__instance);
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            public static void Postfix(InventoryScreen __instance)
+            {
+                if (__instance == null)
+                {
+                    return;
+                }
+                ReshapeTab.Ensure(__instance);
+                ReshapeTab.JoinGroup(__instance);
+            }
+        }
+
+        // InitTabs builds the tab list. Adding the Reshape tab after that list exists is what puts it on the screen.
+        private sealed class InitTabsPatch : SPTushonka.Reflection.Patching.ModulePatch
+        {
+            protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(InventoryScreen), "InitTabs");
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            public static void Postfix(InventoryScreen __instance)
+            {
+                if (__instance == null)
+                {
+                    return;
+                }
+                ReshapeTab.Ensure(__instance);
+                ReshapeTab.JoinGroup(__instance);
+            }
+        }
+
+        // CreateTabController is a switch over the game's tabs and throws for the Reshape key.
+        private sealed class ControllerPatch : SPTushonka.Reflection.Patching.ModulePatch
+        {
+            protected override MethodBase GetTargetMethod() =>
+                AccessTools.Method(typeof(InventoryScreen), "CreateTabController");
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            public static bool Prefix(EInventoryTab tab, ref ITabController __result)
+            {
+                if (tab != ReshapeTab.Key || ReshapeTab.Controller == null)
+                {
+                    return true;
+                }
+                __result = ReshapeTab.Controller;
+                return false;
+            }
+        }
+
+        // A tab added after the group was built is not in the group's click list. Show it when it is clicked.
+        private sealed class ClickPatch : SPTushonka.Reflection.Patching.ModulePatch
+        {
+            protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(Tab), nameof(Tab.HandlePointerClick));
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            public static void Postfix(Tab __instance)
+            {
+                if (__instance == null || __instance.GetComponent<ReshapeTab.TabPin>() == null)
+                {
+                    return;
+                }
+                var screen = ReshapeTab.OpenScreen;
+                if (screen != null && screen._tabs != null)
+                {
+                    screen._tabs.Show(__instance);
+                }
             }
         }
     }
@@ -437,9 +689,9 @@ namespace FemReshapeEverything
     /// <summary>The Reshape page, made the first time it is shown.</summary>
     internal sealed partial class ReshapePage : ITabController
     {
-        private static readonly FieldInfo ProfileField = AccessTools.Field(typeof(InventoryScreen), "_profile");
-        private static readonly FieldInfo EquippedSuitesField = AccessTools.Field(typeof(InventoryScreen), "_equippedSuites");
-        private static readonly FieldInfo InventoryField = AccessTools.Field(typeof(InventoryScreen), "_inventoryController");
+        private static readonly MemberInfo ProfileField = Il2CppCompat.Field(typeof(InventoryScreen), "_profile");
+        private static readonly MemberInfo EquippedSuitesField = Il2CppCompat.Field(typeof(InventoryScreen), "_equippedSuites");
+        private static readonly MemberInfo InventoryField = Il2CppCompat.Field(typeof(InventoryScreen), "_inventoryController");
 
         // Room left of the controls for their labels, which the game's settings controls draw to their left.
         private const float LabelRoom = 320f;
@@ -551,16 +803,17 @@ namespace FemReshapeEverything
                 {
                     _sculpt.enabled = true;
                 }
-                var profile = (Profile)ProfileField.GetValue(_screen);
+                var profile = (Profile)Il2CppCompat.GetValue(ProfileField, _screen);
                 // As on the Achievements tab: the inventory only in raid (the character then shows what is worn now).
-                bool inRaid = Traverse.Create(_screen).Field("ScreenController").Property("InRaid").GetValue<bool>();
-                var inventory = inRaid ? (InventoryController)InventoryField.GetValue(_screen) : null;
+                bool inRaid = _screen.ScreenController != null && _screen.ScreenController.InRaid;
+                var inventory = inRaid ? (InventoryController)Il2CppCompat.GetValue(InventoryField, _screen) : null;
                 // Shown from here on, so hiding the page undoes all of this even if a later step fails.
                 _shown = true;
                 _preview.Attach(_window._playerModelView, _window._rotator);
                 _config.SettingChanged -= OnSettingChanged;
                 _config.SettingChanged += OnSettingChanged;
-                _window.Show(profile, inventory, false);
+                _window.Show(profile, _screen._backEndSession, inventory, false, false);
+                _preview.NoteFront();
                 // The character loads after the page shows: centre the pose bar under it again once it is there.
                 _window._playerModelView.LoadingCompletedEvent -= OnModelLoaded;
                 _window._playerModelView.LoadingCompletedEvent += OnModelLoaded;
@@ -686,7 +939,7 @@ namespace FemReshapeEverything
             _labelStyle = prefabs._togglePrefab.Text.GetComponent<TMP_Text>();
 
             var tasksPanel = _screen._tasksScreen.transform;
-            _root = new GameObject("Reshape Panel", typeof(RectTransform));
+            _root = Il2CppCompat.UiObject("Reshape Panel");
             _root.SetActive(false);
             var root = (RectTransform)_root.transform;
             root.SetParent(tasksPanel.parent, false);
@@ -759,7 +1012,8 @@ namespace FemReshapeEverything
                 rt.pivot = Vector2.zero;
                 rt.anchoredPosition = new Vector2(i * step, 2f + reach);
                 tabWidth = Mathf.Max(tabWidth, rt.rect.width);
-                tab.Init(_sections[i]);
+                var section = _sections[i];
+                tab.Init(Il2CppTabController.Bind(section.Show, section.TryHide));
                 tabs.Add(tab);
             }
             strip.sizeDelta = new Vector2((_sections.Count - 1) * step + Mathf.Max(tabWidth, step), 0f);
@@ -1004,6 +1258,8 @@ namespace FemReshapeEverything
         /// <summary>Left click: the next preset; right click: the last; middle click: the default.</summary>
         private sealed class LightClicks : MonoBehaviour, IPointerClickHandler
         {
+            public LightClicks(System.IntPtr pointer) : base(pointer) { }
+
             public Action<int> Step;
 
             public void OnPointerClick(PointerEventData data)
@@ -1018,7 +1274,7 @@ namespace FemReshapeEverything
 
         private const string HideWord = "HIDE GEAR", ShowWord = "SHOW GEAR", RandomWord = "RANDOM GEAR";
 
-        private bool InRaid => Traverse.Create(_screen).Field("ScreenController").Property("InRaid").GetValue<bool>();
+        private bool InRaid => _screen != null && _screen.ScreenController != null && _screen.ScreenController.InRaid;
 
         private void ToggleGear()
         {
@@ -1050,7 +1306,7 @@ namespace FemReshapeEverything
             PlayerVisualRepresentation look = null;
             try
             {
-                look = PreviewGear.Make((Profile)ProfileField.GetValue(_screen));
+                look = PreviewGear.Make((Profile)Il2CppCompat.GetValue(ProfileField, _screen));
             }
             catch (Exception ex)
             {
@@ -1104,7 +1360,7 @@ namespace FemReshapeEverything
             {
                 return false;
             }
-            var profile = (Profile)ProfileField.GetValue(_screen);
+            var profile = (Profile)Il2CppCompat.GetValue(ProfileField, _screen);
             PlayerVisualRepresentation look = null;
             try
             {
@@ -1146,7 +1402,7 @@ namespace FemReshapeEverything
             if (_previewing)
             {
                 _previewing = false;
-                var profile = (Profile)ProfileField.GetValue(_screen);
+                var profile = (Profile)Il2CppCompat.GetValue(ProfileField, _screen);
                 ShowCharacter(profile.GetVisualEquipmentState(firstLevelItemsOnly: false), null);
             }
         }
@@ -1334,13 +1590,13 @@ namespace FemReshapeEverything
             {
                 Canvas.ForceUpdateCanvases();
                 AlignUnder();
+                _preview.NoteFront();
             }
         }
 
         private static float WorldMid(RectTransform rect)
         {
-            var corners = new Vector3[4];
-            rect.GetWorldCorners(corners);
+            var corners = Il2CppCompat.WorldCorners(rect);
             return (corners[0].x + corners[2].x) * 0.5f;
         }
 
@@ -1836,7 +2092,7 @@ namespace FemReshapeEverything
                 if (!names.SequenceEqual(partNames))
                 {
                     partNames = names;
-                    part.DropDown.Show(names);
+                    part.DropDown.Show(names.ToIl2CppList());
                 }
                 part.DropDown.UpdateValue(_outfitPart, false);
             });
@@ -2010,7 +2266,7 @@ namespace FemReshapeEverything
                 if (!now.SequenceEqual(names))
                 {
                     names = now;
-                    who.DropDown.Show(names);
+                    who.DropDown.Show(names.ToIl2CppList());
                 }
                 chosen = chosenId == null ? 0 : players.FindIndex(p => p.Id == chosenId) + 1;
                 if (chosen == 0)
@@ -2160,7 +2416,7 @@ namespace FemReshapeEverything
                 if (!names.SequenceEqual(shown))
                 {
                     shown = names;
-                    chosen.DropDown.Show(names);
+                    chosen.DropDown.Show(names.ToIl2CppList());
                 }
                 _presetAt = Mathf.Clamp(_presetAt, 0, names.Length - 1);
                 chosen.DropDown.UpdateValue(_presetAt, false);
@@ -2208,7 +2464,7 @@ namespace FemReshapeEverything
                 if (!names.SequenceEqual(times))
                 {
                     times = names;
-                    backup.DropDown.Show(names);
+                    backup.DropDown.Show(names.ToIl2CppList());
                 }
                 _backupAt = Mathf.Clamp(_backupAt, 0, names.Length - 1);
                 backup.DropDown.UpdateValue(_backupAt, false);
@@ -2360,7 +2616,7 @@ namespace FemReshapeEverything
                 if (!now.SequenceEqual(shown))
                 {
                     shown = now;
-                    row.DropDown.Show(shown);
+                    row.DropDown.Show(shown.ToIl2CppList());
                 }
                 row.DropDown.UpdateValue(Mathf.Clamp(get?.Invoke() ?? 0, 0, shown.Length - 1), false);
             });
@@ -2458,7 +2714,7 @@ namespace FemReshapeEverything
             {
                 return false;
             }
-            var profile = (Profile)ProfileField.GetValue(_screen);
+            var profile = (Profile)Il2CppCompat.GetValue(ProfileField, _screen);
             if (profile == null)
             {
                 return false;
@@ -2542,7 +2798,7 @@ namespace FemReshapeEverything
             {
                 return "not worn: only in the menus, out of raid";
             }
-            var profile = (Profile)ProfileField.GetValue(_screen);
+            var profile = (Profile)Il2CppCompat.GetValue(ProfileField, _screen);
             if (profile?.Customization == null || !TarkovApplication.Exist(out var app))
             {
                 return "not worn: no profile";
@@ -2586,7 +2842,7 @@ namespace FemReshapeEverything
                     notes.Add("no clothing set holds this lower");
                 }
             }
-            MongoID? newHead = null;
+            MongoID newHead = null;
             if (parts.TryGetValue(EBodyModelPart.Head, out var head)
                 && !(profile.Customization.TryGetValue(EBodyModelPart.Head, out var wornHead) && wornHead == head))
             {
@@ -2616,15 +2872,15 @@ namespace FemReshapeEverything
             }
             var send = suites.Select(s => new AvailableCustomization(s.Id, ECustomizationType.Suite)).ToList();
             // Fem's own server part saves the head when it is there; otherwise Hj's server part takes it with the suites.
-            bool headByFem = newHead.HasValue && FemServer.SavesHeads == true;
-            if (newHead.HasValue && !headByFem)
+            bool headByFem = newHead != null && FemServer.SavesHeads == true;
+            if (newHead != null && !headByFem)
             {
-                profile.Customization[EBodyModelPart.Head] = newHead.Value;
-                send.Add(new AvailableCustomization(newHead.Value, ECustomizationType.Head));
+                profile.Customization[EBodyModelPart.Head] = newHead;
+                send.Add(new AvailableCustomization(newHead, ECustomizationType.Head));
             }
             if (send.Count > 0)
             {
-                var result = await session.ApplyCustomization(send.ToArray());
+                var result = await session.ApplyCustomization(send.ToIl2CppList()).AsManaged();
                 if (result == null || result.Failed)
                 {
                     foreach (var part in before)
@@ -2637,14 +2893,14 @@ namespace FemReshapeEverything
             }
             if (headByFem)
             {
-                string refused = await FemServer.WearHead(newHead.Value);
+                string refused = await FemServer.WearHead(newHead);
                 if (refused == null)
                 {
-                    profile.Customization[EBodyModelPart.Head] = newHead.Value;
+                    profile.Customization[EBodyModelPart.Head] = newHead;
                 }
                 else
                 {
-                    Plugin.Log.LogWarning($"Catalogue: Fem's server part did not take head {newHead.Value}: {refused}");
+                    Plugin.Log.LogWarning($"Catalogue: Fem's server part did not take head {newHead}: {refused}");
                     notes.Add("the head is not worn (" + refused + ")");
                     newHead = null;
                     if (suites.Count == 0)
@@ -2654,7 +2910,7 @@ namespace FemReshapeEverything
                 }
             }
             // The inventory screen re-sends its own pending clothing picks when it closes: ours replace any for the same part.
-            if (EquippedSuitesField?.GetValue(_screen) is IDictionary<EBodyModelPart, EFT.Customization.CustomizationSuite> pending)
+            if (Il2CppCompat.GetValue(EquippedSuitesField, _screen) is Il2CppSystem.Collections.Generic.Dictionary<EBodyModelPart, EFT.Customization.CustomizationSuite> pending)
             {
                 foreach (var suite in suites)
                 {
@@ -2665,9 +2921,9 @@ namespace FemReshapeEverything
                     }
                 }
             }
-            Plugin.Log.LogInfo($"Catalogue: worn for real: {string.Join(", ", suites.Select(s => s.GetType().Name + " " + s.Id))}{(newHead.HasValue ? $", head {newHead.Value}" : "")}");
+            Plugin.Log.LogInfo($"Catalogue: worn for real: {string.Join(", ", suites.Select(s => s.GetType().Name + " " + s.Id))}{(newHead != null ? $", head {newHead}" : "")}");
             var wornParts = suites.Select(s => s is EFT.Customization.LowerBodySuit ? "lower" : "upper").ToList();
-            if (newHead.HasValue)
+            if (newHead != null)
             {
                 wornParts.Add("head");
             }
@@ -2711,12 +2967,12 @@ namespace FemReshapeEverything
             return profile;
         }
 
-        internal Profile ShownProfile() => _screen != null ? (Profile)ProfileField.GetValue(_screen) : null;
+        internal Profile ShownProfile() => _screen != null ? (Profile)Il2CppCompat.GetValue(ProfileField, _screen) : null;
 
         /// <summary>A copy of the worn customization; null with no profile.</summary>
         internal BodyCustomization WornCustomization()
         {
-            var profile = _screen != null ? (Profile)ProfileField.GetValue(_screen) : null;
+            var profile = _screen != null ? (Profile)Il2CppCompat.GetValue(ProfileField, _screen) : null;
             return profile?.Customization != null ? new BodyCustomization(profile.Customization) : null;
         }
 
@@ -2726,7 +2982,7 @@ namespace FemReshapeEverything
         /// </summary>
         internal InventoryEquipment BareEquipment()
         {
-            var profile = _screen != null ? (Profile)ProfileField.GetValue(_screen) : null;
+            var profile = _screen != null ? (Profile)Il2CppCompat.GetValue(ProfileField, _screen) : null;
             if (profile?.Inventory?.Equipment == null)
             {
                 return null;
@@ -3517,7 +3773,7 @@ namespace FemReshapeEverything
         private void Select(SoundSettingsTab prefabs, Section section, ConfigEntryBase entry, object[] values, string[] names)
         {
             var control = Control(prefabs._dropDownPrefab, section, entry);
-            control.DropDown.Show(names);
+            control.DropDown.Show(names.ToIl2CppList());
             control.DropDown.OnValueChanged.Subscribe(index =>
             {
                 if (!_refreshing && index >= 0 && index < values.Length && !Equals(entry.BoxedValue, values[index]))
@@ -3694,7 +3950,7 @@ namespace FemReshapeEverything
             {
                 values[EntryKey(entry)] = entry.GetSerializedValue();
             }
-            string json = Newtonsoft.Json.JsonConvert.SerializeObject(values);
+            string json = Il2CppCompat.Json(values);
             GUIUtility.systemCopyBuffer = CopyPrefix + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json));
             Toast("Reshape settings copied to clipboard");
         }
@@ -3713,7 +3969,7 @@ namespace FemReshapeEverything
                 try
                 {
                     string json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(text.Substring(CopyPrefix.Length)));
-                    values = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+                    values = Il2CppCompat.JsonRead<Dictionary<string, string>>(json);
                 }
                 catch (Exception ex)
                 {
@@ -3980,7 +4236,7 @@ namespace FemReshapeEverything
 
         private static RectTransform NewRect(string name, Transform parent)
         {
-            var go = new GameObject(name, typeof(RectTransform));
+            var go = Il2CppCompat.UiObject(name);
             go.layer = parent.gameObject.layer;
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
@@ -4016,6 +4272,8 @@ namespace FemReshapeEverything
         /// <summary>Calls its action on a double click.</summary>
         private sealed class DoubleClick : MonoBehaviour, IPointerClickHandler
         {
+            public DoubleClick(System.IntPtr pointer) : base(pointer) { }
+
             public Action Action;
 
             public void OnPointerClick(PointerEventData eventData)
@@ -4037,6 +4295,8 @@ namespace FemReshapeEverything
         /// <summary>Calls its action twice a second while it is active.</summary>
         private sealed class Ticker : MonoBehaviour
         {
+            public Ticker(System.IntPtr pointer) : base(pointer) { }
+
             public Action Act;
             private float _next, _nextLog;
 
@@ -4069,6 +4329,8 @@ namespace FemReshapeEverything
         /// </summary>
         internal sealed class RowTip : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
+            public RowTip(System.IntPtr pointer) : base(pointer) { }
+
             private const float MaxWidth = 460f;
 
             public string Text;
@@ -4150,6 +4412,8 @@ namespace FemReshapeEverything
         /// <summary>On a choice's slider: the game's tooltip names the choice at the notch under the mouse.</summary>
         private sealed class NotchTip : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
+            public NotchTip(System.IntPtr pointer) : base(pointer) { }
+
             public Func<string[]> Names;
             private bool _over;
             private Camera _camera;
@@ -4219,6 +4483,8 @@ namespace FemReshapeEverything
         /// <summary>Tells when the mouse goes over the row and off it again.</summary>
         private sealed class RowHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
+            public RowHover(System.IntPtr pointer) : base(pointer) { }
+
             public Action<bool> Over;
 
             public void OnPointerEnter(PointerEventData eventData) => Over?.Invoke(true);
@@ -4231,6 +4497,8 @@ namespace FemReshapeEverything
         /// <summary>Brings a row into view (an eased scroll, only when it is not already in view) and lights it for a moment.</summary>
         private sealed class RowFocus : MonoBehaviour
         {
+            public RowFocus(System.IntPtr pointer) : base(pointer) { }
+
             private const float ScrollTime = 0.3f, HoldTime = 1.2f, FadeTime = 1f, Glow = 0.16f;
 
             public ScrollRect Scroll;

@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!--
-    Fem Reshape Everything - server part (SPT 4.1.x, .NET 10). For the CATALOGUE's "Equip on click" with gear and heads:
-    puts a piece of gear in the player's equipment slot and removes what was there (with everything inside it).
+    Fem Reshape Everything - server part (SPT 5.0, .NET 10). For the CATALOGUE's "Equip on click" with gear and heads.
       dotnet build -c Release
     Installs to SPT_Runtime/user/mods/FemReshapeEverything/. The client plugin works without it (gear is then a look only).
   -->
@@ -12,27 +11,24 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AssemblyName>FemReshapeEverythingServer</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>3.0.0</Version>
     <DebugType>none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RootNamespace>FemReshapeEverythingServer</RootNamespace>
     <ModName>FemReshapeEverything</ModName>
-    <SptPackagePrefix Condition="'$(SptPackagePrefix)' == ''">SPTushonka</SptPackagePrefix>
-    <SptPackageVersion Condition="'$(SptPackageVersion)' == ''">4.1.6</SptPackageVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
     <SptServerDir Condition="'$(SptServerDir)' == ''">SPT_Runtime</SptServerDir>
-    <!-- Laid out next to the client plugin, so both parts land in one archive layout. -->
     <SptDistRoot Condition="'$(SptDistRoot)' == ''">$(MSBuildProjectDirectory)\..\FemReshapeEverything\dist</SptDistRoot>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="$(SptPackagePrefix).Common" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
-    <PackageReference Include="$(SptPackagePrefix).DI" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
-    <PackageReference Include="$(SptPackagePrefix).Server.Core" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Common" Version="5.0.1" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.1" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.1" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>

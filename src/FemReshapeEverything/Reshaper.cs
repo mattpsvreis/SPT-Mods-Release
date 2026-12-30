@@ -24,43 +24,43 @@ namespace FemReshapeEverything
         internal sealed class MeshSlot
         {
             public object Owner;
-            public FieldInfo Field;
+            public MemberInfo Field;
             public int Index = -1;
             // A Mesh field of the struct held in Field (a rig's or backpack's with- and without-armor meshes).
-            public FieldInfo Inner;
+            public MemberInfo Inner;
 
             public Mesh Get()
             {
                 if (Inner != null)
                 {
-                    var data = Field.GetValue(Owner);
-                    return data != null ? (Mesh)Inner.GetValue(data) : null;
+                    var data = Il2CppCompat.GetValue(Field, Owner);
+                    return data != null ? (Mesh)Il2CppCompat.GetValue(Inner, data) : null;
                 }
                 if (Index < 0)
                 {
-                    return (Mesh)Field.GetValue(Owner);
+                    return (Mesh)Il2CppCompat.GetValue(Field, Owner);
                 }
-                return Field.GetValue(Owner) is Mesh[] array && Index < array.Length ? array[Index] : null;
+                return Il2CppCompat.MeshArrayGet(Il2CppCompat.GetValue(Field, Owner), Index);
             }
 
             public void Set(Mesh mesh)
             {
                 if (Inner != null)
                 {
-                    var data = Field.GetValue(Owner); // a boxed copy: change it, then write it back
+                    var data = Il2CppCompat.GetValue(Field, Owner); // a boxed copy: change it, then write it back
                     if (data != null)
                     {
-                        Inner.SetValue(data, mesh);
-                        Field.SetValue(Owner, data);
+                        Il2CppCompat.SetValue(Inner, data, mesh);
+                        Il2CppCompat.SetValue(Field, Owner, data);
                     }
                 }
                 else if (Index < 0)
                 {
-                    Field.SetValue(Owner, mesh);
+                    Il2CppCompat.SetValue(Field, Owner, mesh);
                 }
-                else if (Field.GetValue(Owner) is Mesh[] array && Index < array.Length)
+                else
                 {
-                    array[Index] = mesh;
+                    Il2CppCompat.MeshArraySet(Il2CppCompat.GetValue(Field, Owner), Index, mesh);
                 }
             }
         }
@@ -155,10 +155,10 @@ namespace FemReshapeEverything
                                                               || Plugin.IsExcluded(m.name) || GearFit.IsClone(m);
         private static readonly Dictionary<PlayerBody, BodyInfo> Infos = new Dictionary<PlayerBody, BodyInfo>();
         private static readonly float[] Factors = new float[MeshBuilder.ShapeCount];
-        private static readonly Dictionary<Type, FieldInfo[]> MeshFieldsByType = new Dictionary<Type, FieldInfo[]>();
-        private static readonly Dictionary<Type, FieldInfo[]> StructMeshFieldsByType = new Dictionary<Type, FieldInfo[]>();
+        private static readonly Dictionary<Type, MemberInfo[]> MeshFieldsByType = new Dictionary<Type, MemberInfo[]>();
+        private static readonly Dictionary<Type, MemberInfo[]> StructMeshFieldsByType = new Dictionary<Type, MemberInfo[]>();
         private static readonly Dictionary<Transform, WatchState> Watches = new Dictionary<Transform, WatchState>();
-        private static readonly FieldInfo WatchesField = AccessTools.Field(typeof(PlayerBody), "_watches");
+        private static readonly MemberInfo WatchesField = Il2CppCompat.Field(typeof(PlayerBody), "_watches");
         private static readonly List<Tracked> BodyTracked = new List<Tracked>();
         private static readonly List<Transform> WatchTransforms = new List<Transform>();
         // Each body's watches, read through reflection once a second rather than every frame.
@@ -898,28 +898,27 @@ namespace FemReshapeEverything
         {
             foreach (var field in MeshFields(owner.GetType()))
             {
-                if (field.FieldType == typeof(Mesh))
+                var ft = Il2CppCompat.MemberType(field);
+                if (ft == typeof(Mesh))
                 {
                     into.Add(new MeshSlot { Owner = owner, Field = field });
                 }
-                else if (field.FieldType == typeof(Mesh[]))
+                else if (Il2CppCompat.IsMeshArray(ft))
                 {
-                    if (field.GetValue(owner) is Mesh[] array)
+                    int n = Il2CppCompat.MeshArrayLength(Il2CppCompat.GetValue(field, owner));
+                    for (int i = 0; i < n; i++)
                     {
-                        for (int i = 0; i < array.Length; i++)
-                        {
-                            into.Add(new MeshSlot { Owner = owner, Field = field, Index = i });
-                        }
+                        into.Add(new MeshSlot { Owner = owner, Field = field, Index = i });
                     }
                 }
-                else if (field.FieldType.IsValueType)
+                else if (ft.IsValueType)
                 {
-                    foreach (var inner in StructMeshFields(field.FieldType))
+                    foreach (var inner in StructMeshFields(ft))
                     {
                         into.Add(new MeshSlot { Owner = owner, Field = field, Inner = inner });
                     }
                 }
-                else if (nested && field.GetValue(owner) is Array items)
+                else if (nested && Il2CppCompat.ObjectArray(Il2CppCompat.GetValue(field, owner)) is object[] items)
                 {
                     foreach (var item in items)
                     {
@@ -929,49 +928,73 @@ namespace FemReshapeEverything
                         }
                     }
                 }
+                else if (nested && ft.IsClass && ft != typeof(string) && !typeof(Object).IsAssignableFrom(ft)
+                         && Il2CppCompat.GetValue(field, owner) is object held && held != null)
+                {
+                    AddMeshSlots(held, into, false);
+                }
             }
         }
 
         /// <summary>Mesh and Mesh[] fields, structs with Mesh fields, and arrays of plain objects that have such fields.</summary>
-        private static FieldInfo[] MeshFields(Type type)
+        private static MemberInfo[] MeshFields(Type type)
         {
             if (MeshFieldsByType.TryGetValue(type, out var fields))
             {
                 return fields;
             }
-            MeshFieldsByType[type] = Array.Empty<FieldInfo>(); // a type holding arrays of itself stops here
-            var list = new List<FieldInfo>();
+            MeshFieldsByType[type] = Array.Empty<MemberInfo>(); // a type holding arrays of itself stops here
+            var list = new List<MemberInfo>();
+            const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             for (var t = type; t != null && t != typeof(MonoBehaviour) && t != typeof(object); t = t.BaseType)
             {
-                foreach (var field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                foreach (var member in Members(t, Declared))
                 {
-                    var ft = field.FieldType;
-                    if (ft == typeof(Mesh) || ft == typeof(Mesh[]) || StructMeshFields(ft).Length > 0)
+                    var ft = Il2CppCompat.MemberType(member);
+                    if (ft == null) continue;
+                    if (ft == typeof(Mesh) || Il2CppCompat.IsMeshArray(ft) || StructMeshFields(ft).Length > 0)
                     {
-                        list.Add(field);
+                        list.Add(member);
                     }
-                    else if (ft.IsArray && ft.GetElementType() is Type et && et.IsClass && et != typeof(string)
+                    else if (Il2CppCompat.ArrayElement(ft) is Type et && et.IsClass && et != typeof(string)
                              && !typeof(Object).IsAssignableFrom(et) && MeshFields(et).Length > 0)
                     {
-                        list.Add(field);
+                        list.Add(member);
+                    }
+                    else if (ft.IsClass && ft != typeof(string) && !typeof(Object).IsAssignableFrom(ft)
+                             && MeshFields(ft).Length > 0)
+                    {
+                        list.Add(member);
                     }
                 }
             }
             return MeshFieldsByType[type] = list.ToArray();
         }
 
+        static IEnumerable<MemberInfo> Members(Type type, BindingFlags flags)
+        {
+            foreach (var field in type.GetFields(flags)) yield return field;
+            foreach (var property in type.GetProperties(flags))
+            {
+                if (property.CanRead && property.GetIndexParameters().Length == 0) yield return property;
+            }
+        }
+
         /// <summary>The Mesh fields of a struct type; none for anything else.</summary>
-        private static FieldInfo[] StructMeshFields(Type type)
+        private static MemberInfo[] StructMeshFields(Type type)
         {
             if (StructMeshFieldsByType.TryGetValue(type, out var fields))
             {
                 return fields;
             }
-            fields = Array.Empty<FieldInfo>();
+            fields = Array.Empty<MemberInfo>();
             if (type.IsValueType && !type.IsPrimitive && !type.IsEnum)
             {
-                fields = Array.FindAll(type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic),
-                                       f => f.FieldType == typeof(Mesh));
+                var list = new List<MemberInfo>();
+                const BindingFlags All = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                foreach (var member in Members(type, All))
+                    if (Il2CppCompat.MemberType(member) == typeof(Mesh)) list.Add(member);
+                fields = list.ToArray();
             }
             return StructMeshFieldsByType[type] = fields;
         }
@@ -1859,7 +1882,7 @@ namespace FemReshapeEverything
             var seen = new HashSet<Object>();
             foreach (var type in types)
             {
-                foreach (var o in Resources.FindObjectsOfTypeAll(type))
+                foreach (var o in Resources.FindObjectsOfTypeAll(type.ToIl2Cpp()))
                 {
                     if (!(o is Component c) || c == null || !c.gameObject.scene.IsValid() || !seen.Add(c))
                     {
@@ -1926,7 +1949,7 @@ namespace FemReshapeEverything
                         continue; // a body new since the last read gets its watches at the next one
                     }
                     watches = new List<Transform>();
-                    CollectTransforms(WatchesField.GetValue(body), watches);
+                    CollectTransforms(Il2CppCompat.GetValue(WatchesField, body), watches);
                     WatchLists[body] = watches;
                 }
                 WatchTransforms.Clear();
@@ -2118,7 +2141,7 @@ namespace FemReshapeEverything
 
             bool on = Plugin.Jiggle.Value;
             // The game's own camera in raid (read without making one), the tagged main camera elsewhere.
-            var manager = EFT.CameraControl.CameraManager.instance;
+            var manager = EFT.CameraControl.CameraManager.Instance;
             var camera = manager != null && manager.Camera != null && manager.Camera.isActiveAndEnabled ? manager.Camera : Camera.main;
             float now = Time.realtimeSinceStartup;
             foreach (var rig in Rigs.Values)

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace FemReshapeEverything
@@ -82,7 +81,7 @@ namespace FemReshapeEverything
         {
             try
             {
-                SavedSettings.WriteWhole(FilePath, JsonConvert.SerializeObject(Choices, Formatting.Indented));
+                SavedSettings.WriteWhole(FilePath, Il2CppCompat.JsonIndented(Choices));
             }
             catch (Exception ex)
             {
@@ -101,7 +100,7 @@ namespace FemReshapeEverything
             {
                 if (File.Exists(FilePath))
                 {
-                    var read = JsonConvert.DeserializeObject<Dictionary<string, PlayerChoice>>(File.ReadAllText(FilePath))
+                    var read = Il2CppCompat.JsonRead<Dictionary<string, PlayerChoice>>(File.ReadAllText(FilePath))
                                ?? new Dictionary<string, PlayerChoice>();
                     foreach (var id in read.Keys.Where(id => read[id] == null).ToList())
                     {

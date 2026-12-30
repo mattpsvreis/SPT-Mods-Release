@@ -34,7 +34,7 @@ namespace FemReshapeEverything
                 {
                     int stream = s;
                     byte[] data = Read(() => src.GetVertexBuffer(stream), () => src.vertexBufferTarget |= GraphicsBuffer.Target.Raw);
-                    copy.SetVertexBufferData(data, 0, 0, data.Length, stream, Flags);
+                    copy.SetVertexBufferData(Il2CppCompat.ToIl2Cpp(data), 0, 0, data.Length, stream, Flags);
                 }
 
                 byte[] indexBytes = Read(src.GetIndexBuffer, () => src.indexBufferTarget |= GraphicsBuffer.Target.Raw);
@@ -43,14 +43,14 @@ namespace FemReshapeEverything
                     var indices = new ushort[indexBytes.Length / 2];
                     Buffer.BlockCopy(indexBytes, 0, indices, 0, indices.Length * 2);
                     copy.SetIndexBufferParams(indices.Length, IndexFormat.UInt16);
-                    copy.SetIndexBufferData(indices, 0, 0, indices.Length, Flags);
+                    copy.SetIndexBufferData(Il2CppCompat.ToIl2Cpp(indices), 0, 0, indices.Length, Flags);
                 }
                 else
                 {
                     var indices = new uint[indexBytes.Length / 4];
                     Buffer.BlockCopy(indexBytes, 0, indices, 0, indices.Length * 4);
                     copy.SetIndexBufferParams(indices.Length, IndexFormat.UInt32);
-                    copy.SetIndexBufferData(indices, 0, 0, indices.Length, Flags);
+                    copy.SetIndexBufferData(Il2CppCompat.ToIl2Cpp(indices), 0, 0, indices.Length, Flags);
                 }
 
                 copy.subMeshCount = src.subMeshCount;
@@ -211,12 +211,8 @@ namespace FemReshapeEverything
 
         private static byte[] ReadOnce(Func<GraphicsBuffer> get)
         {
-            using (var buffer = get())
-            {
-                var data = new byte[buffer.count * buffer.stride];
-                buffer.GetData(data);
-                return data;
-            }
+            // Do not dispose a buffer that belongs to the mesh.
+            return Il2CppCompat.ReadBytes(get());
         }
     }
 }

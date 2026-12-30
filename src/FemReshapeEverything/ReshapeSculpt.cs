@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using EFT;
 using EFT.UI;
+using EFT.Utilities;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -21,6 +23,8 @@ namespace FemReshapeEverything
     internal sealed class ReshapeSculpt : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IBeginDragHandler,
         IDragHandler, IEndDragHandler, IScrollHandler, IPointerClickHandler
     {
+        public ReshapeSculpt(System.IntPtr pointer) : base(pointer) { }
+
         // Slider steps per pixel dragged, and with Shift held.
         private const float Step = 0.25f, FineStep = 0.05f;
         // How near the mouse a vertex must be, in pixels, to count as under it.
@@ -100,7 +104,7 @@ namespace FemReshapeEverything
         /// <summary>The label that follows the mouse, in the window's canvas.</summary>
         public void Build(TMP_Text style)
         {
-            var go = new GameObject("Sculpt Label", typeof(RectTransform));
+            var go = Il2CppCompat.UiObject("Sculpt Label");
             go.layer = Window.gameObject.layer;
             _label = (RectTransform)go.transform;
             _label.SetParent(Window.transform, false);
@@ -114,7 +118,7 @@ namespace FemReshapeEverything
             var background = go.AddComponent<Image>();
             background.color = new Color(0f, 0f, 0f, 0.6f);
             background.raycastTarget = false;
-            var text = new GameObject("Text", typeof(RectTransform));
+            var text = Il2CppCompat.UiObject("Text");
             text.layer = go.layer;
             var rt = (RectTransform)text.transform;
             rt.SetParent(_label, false);
@@ -649,8 +653,14 @@ namespace FemReshapeEverything
                 var baked = _baked[count++];
                 baked.Renderer = smr;
                 smr.BakeMesh(baked.Mesh, true);
-                baked.Mesh.GetVertices(baked.Vertices);
-                baked.Mesh.GetNormals(baked.Normals);
+                var verts = new Il2CppSystem.Collections.Generic.List<Vector3>();
+                var norms = new Il2CppSystem.Collections.Generic.List<Vector3>();
+                baked.Mesh.GetVertices(verts);
+                baked.Mesh.GetNormals(norms);
+                baked.Vertices.Clear();
+                baked.Normals.Clear();
+                baked.Vertices.AddRange(verts.ToManagedList());
+                baked.Normals.AddRange(norms.ToManagedList());
             }
             for (int i = count; i < _baked.Count; i++)
             {
@@ -775,12 +785,12 @@ namespace FemReshapeEverything
                 }
                 baked.Lit.Clear();
                 baked.Lit.indexFormat = baked.Vertices.Count > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
-                baked.Lit.SetVertices(baked.Vertices);
+                baked.Lit.SetVertices(baked.Vertices.ToIl2CppList());
                 while (baked.White.Count < baked.Vertices.Count)
                 {
                     baked.White.Add(new Color32(255, 255, 255, 255));
                 }
-                baked.Lit.SetColors(baked.White, 0, baked.Vertices.Count);
+                baked.Lit.SetColors(baked.White.ToIl2CppList(), 0, baked.Vertices.Count);
                 baked.Lit.SetTriangles(triangles, 0, false);
                 baked.Lit.bounds = new Bounds(Vector3.zero, Vector3.one * 10f);
                 Graphics.DrawMesh(baked.Lit, baked.Renderer.transform.localToWorldMatrix, material, body.gameObject.layer, camera);
@@ -844,17 +854,24 @@ namespace FemReshapeEverything
     /// On the Reshape page's character: a right drag turns it (or a left drag that starts off the body), the middle
     /// button does not, and a drag that shapes a region does not also turn it. Other windows turn as the game has them.
     /// </summary>
-    [HarmonyPatch(typeof(InventoryPlayerModelWithStatsWindow), nameof(InventoryPlayerModelWithStatsWindow.DragHandler))]
     internal static class SculptTurnPatch
     {
-        private static bool Prefix(InventoryPlayerModelWithStatsWindow __instance, PointerEventData pointerData)
+        public static void Enable() => new DragPatch().Enable();
+
+        private sealed class DragPatch : SPTushonka.Reflection.Patching.ModulePatch
         {
-            if (ReshapeSculpt.Sculpting == __instance)
+            protected override MethodBase GetTargetMethod() =>
+                AccessTools.Method(typeof(XCoordRotation), nameof(XCoordRotation.SetRotation));
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            public static bool Prefix(XCoordRotation __instance)
             {
-                return false;
+                if (ReshapeSculpt.Sculpting != null && ReshapeSculpt.Sculpting._rotator == __instance)
+                {
+                    return false;
+                }
+                return !ReshapePreview.HoldsTurn(__instance) || !Input.GetMouseButton(2);
             }
-            bool page = __instance._dragTrigger != null && __instance._dragTrigger.GetComponent<ReshapeSculpt>() != null;
-            return !page || pointerData == null || pointerData.button != PointerEventData.InputButton.Middle;
         }
     }
 }

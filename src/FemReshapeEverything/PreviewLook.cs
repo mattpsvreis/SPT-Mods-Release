@@ -17,13 +17,15 @@ namespace FemReshapeEverything
     /// </summary>
     internal sealed class PreviewLook : MonoBehaviour
     {
+        public PreviewLook(System.IntPtr pointer) : base(pointer) { }
+
         internal static readonly string[] Presets = { "Vanilla", "Studio", "Hero", "Hard side", "Soft front", "Top", "Night" };
 
         // Drawn at twice the pixels it fills on the screen, then shown smaller: smooth edges and fine detail.
         private const float Supersample = 2f;
         private const int MaxSide = 4096;
 
-        private static readonly FieldInfo CameraImageTexture = AccessTools.Field(typeof(CameraImage), "_renderTexture");
+        private static readonly MemberInfo CameraImageTexture = Il2CppCompat.Field(typeof(CameraImage), "_renderTexture");
 
         internal InventoryPlayerModelWithStatsWindow Window;
 
@@ -171,10 +173,10 @@ namespace FemReshapeEverything
             var owner = _image.GetComponent<CameraImage>();
             // Only a picture the CameraImage held (and now holds ours in its place) is freed here; any other is the game's,
             // kept and put back when the page goes, as it may give it to the camera again.
-            bool owned = owner != null && CameraImageTexture != null && ReferenceEquals(CameraImageTexture.GetValue(owner), current);
+            bool owned = owner != null && CameraImageTexture != null && ReferenceEquals(Il2CppCompat.GetValue(CameraImageTexture, owner), current);
             if (owned)
             {
-                CameraImageTexture.SetValue(owner, made);
+                Il2CppCompat.SetValue(CameraImageTexture, owner, made);
             }
             if (current == _made)
             {
@@ -364,7 +366,7 @@ namespace FemReshapeEverything
             {
                 if (_switcherLights == null)
                 {
-                    _switcherLights = _switcher.Lights;
+                    _switcherLights = _switcher.Lights.ToManagedList();
                     foreach (var light in _switcherLights ?? new List<Light>())
                     {
                         if (light != null)
@@ -374,7 +376,7 @@ namespace FemReshapeEverything
                     }
                 }
                 // Only while this camera draws, so nothing else on the view's layer is lit by them.
-                _switcher.Lights = _own.Take(lamps.Length).ToList();
+                _switcher.Lights = _own.Take(lamps.Length).ToList().ToIl2CppList();
             }
             _applied = preset;
         }
@@ -388,7 +390,7 @@ namespace FemReshapeEverything
         {
             int world = 1 << 0;
             var root = _camera.transform.root;
-            foreach (var light in FindObjectsOfType<Light>())
+            foreach (var light in UnityEngine.Object.FindObjectsOfType<Light>())
             {
                 if (!light.enabled || _own.Contains(light) || (light.cullingMask & mask) == 0)
                 {
@@ -420,7 +422,7 @@ namespace FemReshapeEverything
             _muted.Clear();
             if (_switcher != null && _switcherLights != null)
             {
-                _switcher.Lights = _switcherLights;
+                _switcher.Lights = _switcherLights.ToIl2CppList();
             }
             _switcherLights = null;
         }

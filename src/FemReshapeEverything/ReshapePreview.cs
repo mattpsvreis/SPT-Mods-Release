@@ -22,7 +22,7 @@ namespace FemReshapeEverything
     /// </summary>
     internal sealed class ReshapePreview
     {
-        private static readonly FieldInfo WeaponAnimatorField = AccessTools.Field(typeof(MenuPlayerPoser), "_weaponAnimator");
+        private static readonly MemberInfo WeaponAnimatorField = Il2CppCompat.Field(typeof(MenuPlayerPoser), "_weaponAnimator");
         private static ReshapePreview _active;
         private static bool _weaponSpeedMissing;
 
@@ -139,6 +139,19 @@ namespace FemReshapeEverything
             {
                 preview.FrontYaw = turntable.CurrentYaw;
             }
+        }
+
+        internal void NoteFront()
+        {
+            if (_turntable != null)
+            {
+                FrontYaw = _turntable.CurrentYaw;
+            }
+        }
+
+        internal static bool HoldsTurn(XCoordRotation turntable)
+        {
+            return _active != null && turntable != null && turntable == _active._turntable;
         }
 
         public void Detach()
@@ -515,7 +528,7 @@ namespace FemReshapeEverything
         private bool FindClips()
         {
             var assets = Singleton<IEasyAssets>.Instance;
-            var key = InGameBundles.PLAYER_DEFAULT_ANIMATOR_CONTROLLER;
+            var key = InGameBundles.PLAYER_ANIMATOR_CONTROLLER;
             if (assets == null || key == null || !assets.IsAssetLoaded(key.path))
             {
                 return false;
@@ -596,7 +609,7 @@ namespace FemReshapeEverything
             {
                 poser.PlayerAnimatorController.speed = speed;
             }
-            var weapon = WeaponAnimatorField?.GetValue(poser);
+            var weapon = Il2CppCompat.GetValue(WeaponAnimatorField, poser);
             if (weapon == null || _weaponSpeedMissing)
             {
                 return;
@@ -938,35 +951,33 @@ namespace FemReshapeEverything
         }
     }
 
-    [HarmonyPatch(typeof(XCoordRotation), nameof(XCoordRotation.Init))]
     internal static class TurntablePatch
     {
-        private static void Postfix(XCoordRotation __instance)
-        {
-            try
-            {
-                ReshapePreview.TurntableSet(__instance);
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogError(ex);
-            }
-        }
+        // XCoordRotation.Init is inlined on SPT 5.0, so the page reads the turntable's yaw after Show instead.
+        public static void Enable() { }
     }
 
-    [HarmonyPatch(typeof(MenuPlayerPoser), nameof(MenuPlayerPoser.OnRandomizeAnimation))]
     internal static class MenuPoserPatch
     {
-        private static bool Prefix(MenuPlayerPoser __instance)
+        public static void Enable() => new RandomizePatch().Enable();
+
+        private sealed class RandomizePatch : SPTushonka.Reflection.Patching.ModulePatch
         {
-            try
+            protected override MethodBase GetTargetMethod() =>
+                AccessTools.Method(typeof(MenuPlayerPoser), nameof(MenuPlayerPoser.OnRandomizeAnimation));
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            public static bool Prefix(MenuPlayerPoser __instance)
             {
-                return !ReshapePreview.HoldsPose(__instance);
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogError(ex);
-                return true;
+                try
+                {
+                    return !ReshapePreview.HoldsPose(__instance);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogError(ex);
+                    return true;
+                }
             }
         }
     }

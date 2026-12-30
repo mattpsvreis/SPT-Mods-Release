@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using EFT;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace FemReshapeEverything
@@ -37,8 +36,8 @@ namespace FemReshapeEverything
             bool saves = false;
             try
             {
-                string answer = await SPT.Common.Http.RequestHandler.PostJsonAsync("/fem/hello", "{}");
-                saves = !string.IsNullOrEmpty(answer) && JObject.Parse(answer).Value<bool?>("head") == true;
+                string answer = await SPTushonka.Common.Http.RequestHandler.PostJsonAsync("/fem/hello", "{}");
+                saves = HelloSavesHeads(answer);
             }
             catch (Exception ex)
             {
@@ -57,19 +56,41 @@ namespace FemReshapeEverything
             }
         }
 
+        static bool HelloSavesHeads(string answer)
+        {
+            if (string.IsNullOrEmpty(answer)) return false;
+            var hello = Il2CppCompat.JsonRead<HelloAnswer>(answer);
+            return hello != null && hello.head;
+        }
+
+        sealed class HelloAnswer
+        {
+            public bool head;
+        }
+
+        sealed class HeadAnswer
+        {
+            public bool ok;
+            public string error;
+        }
+
         /// <summary>Wears the head for real on the server; null when it took it, otherwise why not.</summary>
         internal static async Task<string> WearHead(MongoID head)
         {
             try
             {
-                string body = new JObject { ["Head"] = head.ToString() }.ToString(Newtonsoft.Json.Formatting.None);
-                string answer = await SPT.Common.Http.RequestHandler.PostJsonAsync("/fem/head", body);
-                var root = string.IsNullOrEmpty(answer) ? null : JObject.Parse(answer);
+                string body = Il2CppCompat.Json(new { Head = head.ToString() });
+                string answer = await SPTushonka.Common.Http.RequestHandler.PostJsonAsync("/fem/head", body);
+                if (string.IsNullOrEmpty(answer))
+                {
+                    return "Fem's server part did not answer";
+                }
+                var root = Il2CppCompat.JsonRead<HeadAnswer>(answer);
                 if (root == null)
                 {
                     return "Fem's server part did not answer";
                 }
-                return root.Value<bool?>("ok") == true ? null : root.Value<string>("error") ?? "the server said no";
+                return root.ok ? null : root.error ?? "the server said no";
             }
             catch (Exception ex)
             {

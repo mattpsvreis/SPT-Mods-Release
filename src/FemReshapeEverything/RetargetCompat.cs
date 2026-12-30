@@ -136,7 +136,8 @@ namespace FemReshapeEverything
             {
                 return new List<ConfigEntryBase>();
             }
-            var config = info.Instance.Config;
+            var config = (info.Instance as BepInEx.Unity.IL2CPP.BasePlugin)?.Config;
+            if (config == null) return new List<ConfigEntryBase>();
             return config.Keys.Where(k => k.Section == "Shared").Select(k => config[k]).ToList();
         }
 

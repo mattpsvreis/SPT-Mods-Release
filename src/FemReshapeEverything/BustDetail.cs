@@ -352,9 +352,11 @@ namespace FemReshapeEverything
             if (src.HasVertexAttribute(VertexAttribute.Color))
             {
                 var colors = new List<Color>();
-                src.GetColors(colors);
+                var colorBuf = new Il2CppSystem.Collections.Generic.List<Color>();
+                src.GetColors(colorBuf);
+                colors.AddRange(colorBuf.ToManagedList());
                 Extend(job, colors, (a, b) => Color.Lerp(a, b, 0.5f));
-                mesh.SetColors(colors);
+                mesh.SetColors(colors.ToIl2CppList());
             }
             for (int ch = 0; ch < 8; ch++)
             {
@@ -364,20 +366,22 @@ namespace FemReshapeEverything
                     continue;
                 }
                 var uvs = new List<Vector4>();
-                src.GetUVs(ch, uvs);
+                var uvBuf = new Il2CppSystem.Collections.Generic.List<Vector4>();
+                src.GetUVs(ch, uvBuf);
+                uvs.AddRange(uvBuf.ToManagedList());
                 Extend(job, uvs, (a, b) => (a + b) * 0.5f);
                 int dim = src.GetVertexAttributeDimension(attribute);
                 if (dim <= 2)
                 {
-                    mesh.SetUVs(ch, uvs.ConvertAll(u => (Vector2)u));
+                    mesh.SetUVs(ch, uvs.ConvertAll(u => (Vector2)u).ToIl2CppList());
                 }
                 else if (dim == 3)
                 {
-                    mesh.SetUVs(ch, uvs.ConvertAll(u => (Vector3)u));
+                    mesh.SetUVs(ch, uvs.ConvertAll(u => (Vector3)u).ToIl2CppList());
                 }
                 else
                 {
-                    mesh.SetUVs(ch, uvs);
+                    mesh.SetUVs(ch, uvs.ToIl2CppList());
                 }
             }
             if (job.Weights != null && job.Weights.Length == n)

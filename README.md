@@ -2,7 +2,7 @@
 
 ## The successor to [DLC - Vanilla Fem Clothing](https://sp-mod.com/mod/1994/dlc-vanilla-fem-clothing)
 
-A BepInEx client plugin for SPT 4.1.x that reshapes the clothing, gear and first-person hands to be more lady-like OOoOooo and It works on any outfit, modded clothing and gear included. No more bundles, no more broken materials and mismatched names. Open the character screen and pick
+A BepInEx client plugin for SPT 5.0 that reshapes the clothing, gear and first-person hands to be more lady-like OOoOooo and It works on any outfit, modded clothing and gear included. No more bundles, no more broken materials and mismatched names. Open the character screen and pick
 the **RESHAPE** tab. Change anything and everything in real-time!
 
 I've included the **original body shape** I made for DLC - Vanilla Fem Clothing, along with other body models I think
@@ -196,7 +196,7 @@ That had its limits. Fem Reshape Everything reshapes the clothing while the game
 
 ## Requirements
 
-- SPT 4.1.x.
+- SPT 5.0.
 - Optional: Fika, for co-op (see [Fika](#fika-needs-more-testing)).
 - Optional: [Complicated Characters Core](#complicated-characters-core).
 

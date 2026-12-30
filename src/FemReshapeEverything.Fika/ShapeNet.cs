@@ -18,6 +18,8 @@ namespace FemReshapeEverything.Fika
     /// </summary>
     internal sealed class ShapeNet : MonoBehaviour
     {
+        public ShapeNet(System.IntPtr pointer) : base(pointer) { }
+
         // Settings move in small steps while a slider is dragged: send once it rests.
         private const float Debounce = 0.5f;
         // Sent again now and then, in case a packet came before the other side was listening.

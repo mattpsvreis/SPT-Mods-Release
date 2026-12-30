@@ -27,8 +27,8 @@ namespace FemReshapeEverything
         // Sorting work per frame; each object search gets a frame of its own.
         private const double FrameBudgetMs = 2.0;
 
-        private static readonly FieldInfo BonePathsField = AccessTools.Field(typeof(Skin), "_bonePaths");
-        private static readonly FieldInfo RendererField = AccessTools.Field(typeof(Skin), "_skinnedMeshRenderer");
+        private static readonly MemberInfo BonePathsField = Il2CppCompat.Field(typeof(Skin), "_bonePaths");
+        private static readonly MemberInfo RendererField = Il2CppCompat.Field(typeof(Skin), "_skinnedMeshRenderer");
         private static readonly HashSet<LoddedSkin> Seen = new HashSet<LoddedSkin>();
         private static readonly HashSet<Dress> SeenGear = new HashSet<Dress>();
         private static readonly List<Reshaper.MeshSlot> Slots = new List<Reshaper.MeshSlot>();
@@ -169,8 +169,8 @@ namespace FemReshapeEverything
                     {
                         continue;
                     }
-                    var paths = BonePathsField.GetValue(skin) as string[];
-                    var smr = RendererField.GetValue(skin) as SkinnedMeshRenderer;
+                    var paths = Il2CppCompat.Strings(Il2CppCompat.GetValue(BonePathsField, skin));
+                    var smr = Il2CppCompat.GetValue(RendererField, skin) as SkinnedMeshRenderer;
                     if (paths == null || paths.Length == 0 || smr == null)
                     {
                         continue;
@@ -209,7 +209,7 @@ namespace FemReshapeEverything
                     string[] names;
                     bool[] head;
                     var bones = smr.bones;
-                    if (bones != null && bones.Length > 0 && !Array.Exists(bones, b => b == null))
+                    if (bones != null && bones.Length > 0 && !Array.Exists(Il2CppCompat.ToManaged(bones), b => b == null))
                     {
                         // Armor prefabs carry their own bones, named like the body's.
                         names = new string[bones.Length];
@@ -219,7 +219,7 @@ namespace FemReshapeEverything
                         }
                         head = MeshBuilder.HeadBones(bones);
                     }
-                    else if (smr.GetComponent<Skin>() is Skin skin && BonePathsField.GetValue(skin) is string[] paths && paths.Length > 0)
+                    else if (smr.GetComponent<Skin>() is Skin skin && Il2CppCompat.Strings(Il2CppCompat.GetValue(BonePathsField, skin)) is string[] paths && paths.Length > 0)
                     {
                         // Armbands and the like are bound to the body when worn: the bone paths say where.
                         NamesFromPaths(paths, out names, out head);
@@ -234,7 +234,7 @@ namespace FemReshapeEverything
                 // Meshes held for later (an armband's version for each body type), bound to the same bones.
                 foreach (var smr in dress.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    if (smr != null && smr.GetComponent<Skin>() is Skin skin && BonePathsField.GetValue(skin) is string[] paths && paths.Length > 0)
+                    if (smr != null && smr.GetComponent<Skin>() is Skin skin && Il2CppCompat.Strings(Il2CppCompat.GetValue(BonePathsField, skin)) is string[] paths && paths.Length > 0)
                     {
                         NamesFromPaths(paths, out var names, out var head);
                         ConsiderVariants(dress.gameObject, names, head, known, true);

@@ -1701,6 +1701,8 @@ namespace FemReshapeEverything
         /// <summary>Calls its action every frame while it is active.</summary>
         private sealed class FrameTicker : MonoBehaviour
         {
+            public FrameTicker(System.IntPtr pointer) : base(pointer) { }
+
             public Action Act;
             private float _nextLog;
 
@@ -1725,6 +1727,8 @@ namespace FemReshapeEverything
         /// <summary>A row that takes the pointer only between two points along it (its own column of a pair of switches).</summary>
         internal sealed class ColumnClicks : MonoBehaviour, ICanvasRaycastFilter
         {
+            public ColumnClicks(System.IntPtr pointer) : base(pointer) { }
+
             public float From = float.NegativeInfinity, To = float.PositiveInfinity;
 
             public bool IsRaycastLocationValid(Vector2 screen, Camera camera)
@@ -1741,6 +1745,9 @@ namespace FemReshapeEverything
 
         internal sealed class FrameButton : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
         {
+
+            public FrameButton(System.IntPtr pointer) : base(pointer) { }
+
             public Action<PointerEventData> Click;
             public Action<bool> Hover;
             public Image Back;

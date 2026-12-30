@@ -40,7 +40,7 @@ namespace FemReshapeEverything
         private static readonly Dictionary<RawImage, Color> Originals = new Dictionary<RawImage, Color>();
         private static readonly List<KeyValuePair<string, Func<PlayerBody, bool>>> Busy = new List<KeyValuePair<string, Func<PlayerBody, bool>>>();
         private static readonly List<PlayerModelView> Done = new List<PlayerModelView>();
-        private static readonly FieldInfo SpinnerField = AccessTools.Field(typeof(PlayerModelView), "_progressSpinner");
+        private static readonly MemberInfo SpinnerField = Il2CppCompat.Field(typeof(PlayerModelView), "_progressSpinner");
 
         /// <summary>
         /// For other mods: <paramref name="busy"/> is asked each frame while a menu character is covered, with that
@@ -303,7 +303,8 @@ namespace FemReshapeEverything
             {
                 return null;
             }
-            body.GetComponentsInChildren(true, Renderers);
+            Renderers.Clear();
+            foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) Renderers.Add(r);
             foreach (var r in Renderers)
             {
                 var mesh = r != null ? r.sharedMesh : null;
@@ -381,7 +382,7 @@ namespace FemReshapeEverything
         private static void Show(PlayerModelView view, Cover cover, float now)
         {
             Restore(cover);
-            var spinner = SpinnerField?.GetValue(view) as ProgressSpinner;
+            var spinner = Il2CppCompat.GetValue(SpinnerField, view) as ProgressSpinner;
             if (spinner != null)
             {
                 spinner.gameObject.SetActive(false);
@@ -394,7 +395,7 @@ namespace FemReshapeEverything
         /// <summary>The game's own spinner over the hidden character, turning.</summary>
         private static void Spin(PlayerModelView view)
         {
-            var spinner = SpinnerField?.GetValue(view) as ProgressSpinner;
+            var spinner = Il2CppCompat.GetValue(SpinnerField, view) as ProgressSpinner;
             if (spinner == null)
             {
                 return;
@@ -421,21 +422,33 @@ namespace FemReshapeEverything
         }
     }
 
-    [HarmonyPatch]
     internal static class LoadingCoverPatch
     {
-        private static IEnumerable<MethodBase> TargetMethods() =>
-            AccessTools.GetDeclaredMethods(typeof(PlayerModelView)).Where(m => m.Name == nameof(PlayerModelView.Show));
-
-        private static void Prefix(PlayerModelView __instance)
+        public static void Enable()
         {
-            try
+            foreach (var method in AccessTools.GetDeclaredMethods(typeof(PlayerModelView)).Where(m => m.Name == nameof(PlayerModelView.Show)))
             {
-                LoadingCover.Started(__instance);
+                new ShowPatch(method).Enable();
             }
-            catch (Exception ex)
+        }
+
+        private sealed class ShowPatch : SPTushonka.Reflection.Patching.ModulePatch
+        {
+            private readonly MethodBase _method;
+            public ShowPatch(MethodBase method) { _method = method; }
+            protected override MethodBase GetTargetMethod() => _method;
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            public static void Prefix(PlayerModelView __instance)
             {
-                Plugin.Log.LogError($"Loading cover: {ex}");
+                try
+                {
+                    LoadingCover.Started(__instance);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogError($"Loading cover: {ex}");
+                }
             }
         }
     }

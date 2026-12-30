@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using EFT.Communications;
 using HarmonyLib;
 using UnityEngine;
@@ -15,18 +16,19 @@ using UnityEngine;
 
 namespace FemReshapeEverything
 {
-    // Late, so the watch hands are moved after the game has placed them for the frame.
-    [DefaultExecutionOrder(30000)]
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    [BepInDependency("com.SPT.core", "4.1.0")]
-    // Soft, so that Fika (when present) is loaded first and the Fika add-on can be loaded from Awake.
+    [BepInDependency("com.sptushonka.core", ">=5.0.0")]
+    // Soft, so that Fika (when present) is loaded first and the Fika add-on can be loaded from Load.
     [BepInDependency(FikaAddon.FikaGuid, BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInProcess("EscapeFromTarkov.exe")]
-    public class Plugin : BaseUnityPlugin
+    public class Plugin : BasePlugin
     {
+        internal static Plugin Instance => _instance;
+        internal static FemHost Host;
+        internal GameObject HostObject => Host != null ? Host.gameObject : null;
+
         public const string PluginGuid = "com.trappuss.femreshapeeverything";
         public const string PluginName = "TRAPPUSS-FemReshapeEverything"; // Forge rule: "Username-ModName"
-        public const string PluginVersion = "1.0.1";
+        public const string PluginVersion = "3.0.0";
 
         // The intensity slider's top end.
         internal const float MaxIntensity = 1.5f;
@@ -186,7 +188,7 @@ namespace FemReshapeEverything
         private static float _applyModelAt = -1f;
 
         // After every plugin's Awake, so CCC is loaded: it gets Fem's gear switch (it does not keep its own).
-        private void Start()
+        private void StartModules()
         {
             CccSupport.SendGearReshape();
             if (CccSupport.Hidden)
@@ -198,16 +200,17 @@ namespace FemReshapeEverything
         }
 
         private static Plugin _instance;
+        private bool _started;
 
-        private void Awake()
+        public override void Load()
         {
             _instance = this;
-            Log = new FemLog(Logger);
+            Log = new FemLog(base.Log);
             _config = Config;
             BindConfig();
             GearProfiles.Load(Path.GetDirectoryName(Config.ConfigFilePath));
 
-            string pluginDir = Path.GetDirectoryName(Info.Location);
+            string pluginDir = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
             string fieldPath = Path.Combine(pluginDir, "assets", "fem_field.bin");
             try
             {
@@ -248,26 +251,37 @@ namespace FemReshapeEverything
                 Log.LogWarning($"No disk cache: {ex.Message}");
             }
 
-            // Each patch class on its own: one whose target a game update removed is left out and named, instead of
-            // stopping every patch after it and the rest of the start.
-            var harmony = new Harmony(PluginGuid);
-            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
-            {
-                try
-                {
-                    harmony.CreateClassProcessor(type).Patch();
-                }
-                catch (Exception ex)
-                {
-                    Log.LogError($"Patch {type.Name} left out: {ex.InnerException?.Message ?? ex.Message}");
-                }
-            }
+            try { Il2CppInjection.RegisterAll(typeof(Plugin).Assembly, base.Log); }
+            catch (Exception ex) { Log.LogError($"IL2CPP types not registered: {ex}"); }
+            Host = AddComponent<FemHost>();
+            EnablePatches();
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
-            FikaAddon.TryLoad(gameObject);
+            FikaAddon.TryLoad(Host.gameObject);
         }
 
-        private void Update()
+        private static void EnablePatches()
         {
+            void Try(string name, Action enable)
+            {
+                try { enable(); }
+                catch (Exception ex) { Log.LogError($"Patch {name} left out: {ex.InnerException?.Message ?? ex.Message}"); }
+            }
+            Try("PlayerBody", Patches.PlayerBodyPatch.Enable);
+            Try("BundleLoad", Patches.BundleLoadPatch.Enable);
+            Try("LoadingCover", LoadingCoverPatch.Enable);
+            Try("ReshapeTab", ReshapeTabPatch.Enable);
+            Try("SculptTurn", SculptTurnPatch.Enable);
+            Try("Turntable", TurntablePatch.Enable);
+            Try("MenuPoser", MenuPoserPatch.Enable);
+        }
+
+        internal void Tick()
+        {
+            if (!_started)
+            {
+                _started = true;
+                StartModules();
+            }
             try
             {
                 if (_applyModelAt >= 0f && Time.realtimeSinceStartup >= _applyModelAt)
@@ -288,6 +302,7 @@ namespace FemReshapeEverything
                 Reshaper.Update();
                 LoadingCover.Update();
                 GearProfiles.Tick();
+                ReshapeTab.WatchOpenScreen();
             }
             catch (Exception ex)
             {
@@ -295,7 +310,7 @@ namespace FemReshapeEverything
             }
         }
 
-        private void LateUpdate()
+        internal void LateTick()
         {
             try
             {
@@ -599,7 +614,7 @@ namespace FemReshapeEverything
             }
             if (_instance != null && ReshapeTab.ShowCharacterScreen())
             {
-                _instance.StartCoroutine(ReshapeTab.OpenWhenShown());
+                Host.StartCoroutine(ReshapeTab.OpenWhenShown());
                 return;
             }
             Notify("Open the Character screen (or the inventory in raid) first, then the RESHAPE page opens");

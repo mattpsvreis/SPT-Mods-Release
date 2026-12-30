@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0
+
+- SPT 5.0 port. Needs SPT ~5.0.0.
+- The RESHAPE tab is added to the Character screen on IL2CPP, stays in the tab row, and opens its page.
+
 ## 1.0.1
 
 - The RESHAPE tab no longer goes missing when other mods add tabs to the Character screen (Wrist Accessories' WARDROBE took its place in the screen's list). It now sits after the tabs before it, beside other mods' tabs, and never past BACK; with no room left it stays at the right end, drawn over its neighbour.

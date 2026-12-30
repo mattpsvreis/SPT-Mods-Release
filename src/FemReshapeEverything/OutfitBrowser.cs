@@ -64,11 +64,11 @@ namespace FemReshapeEverything
             public string Name, Mod, File;
             public Dictionary<EBodyModelPart, MongoID> Parts = new Dictionary<EBodyModelPart, MongoID>();
             public LookIcons.Framing Framing;
-            public MongoID? Hands;
+            public MongoID Hands;
             public DateTime Time;
             // A piece of gear: its slot and template (Parts stays empty).
             public EquipmentSlot Slot;
-            public MongoID? Gear;
+            public MongoID Gear;
             // Its words, for matching against an outfit's name.
             public HashSet<string> Words;
             // Gear: its bundle path. Support: what CCC supports for it (CccSupport letters), null until asked.
@@ -95,11 +95,11 @@ namespace FemReshapeEverything
             {
                 Add(id.ToString(), PieceById.TryGetValue(id, out var piece) ? piece.Bundle : null);
             }
-            if (e.Gear.HasValue)
+            if (e.Gear != null)
             {
-                Add(e.Gear.Value.ToString(), e.Bundle);
+                Add(e.Gear.ToString(), e.Bundle);
             }
-            string kind = e.Gear.HasValue ? "gear" : e.Parts.Count == 1 && e.Parts.ContainsKey(EBodyModelPart.Head) ? "head" : "outfit";
+            string kind = e.Gear != null ? "gear" : e.Parts.Count == 1 && e.Parts.ContainsKey(EBodyModelPart.Head) ? "head" : "outfit";
             e.SupportAsked = CccSupport.Generation;
             return e.Support = CccSupport.Of(kind, keys);
         }
@@ -587,6 +587,8 @@ namespace FemReshapeEverything
         /// <summary>Fits the catalogue again whenever the width the page shows changes (first layout, a resized window).</summary>
         private sealed class RoomWatch : MonoBehaviour
         {
+            public RoomWatch(System.IntPtr pointer) : base(pointer) { }
+
             private void LateUpdate()
             {
                 try
@@ -830,6 +832,9 @@ namespace FemReshapeEverything
 
         private sealed class Hover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
+
+            public Hover(System.IntPtr pointer) : base(pointer) { }
+
             public Action Enter, Exit;
             public void OnPointerEnter(PointerEventData eventData) => Enter?.Invoke();
             public void OnPointerExit(PointerEventData eventData) => Exit?.Invoke();
@@ -1035,9 +1040,17 @@ namespace FemReshapeEverything
                 File = p.File,
                 Framing = framing,
                 Parts = { [p.Part] = p.Id },
-                Hands = p.Part == EBodyModelPart.Hands ? p.Id : (MongoID?)null,
+                Hands = p.Part == EBodyModelPart.Hands ? p.Id : null,
                 Time = p.Time,
             });
+
+        private static Dictionary<EBodyModelPart, MongoID> PartsOf(BodyCustomization customization)
+        {
+            if (customization == null) return null;
+            var parts = new Dictionary<EBodyModelPart, MongoID>();
+            foreach (var kv in customization) parts[kv.Key] = kv.Value;
+            return parts;
+        }
 
         /// <summary>The look the page shows now: the look-only one, or what is worn.</summary>
         private static Dictionary<EBodyModelPart, MongoID> Now()
@@ -1056,7 +1069,7 @@ namespace FemReshapeEverything
             {
                 Chosen.Clear();
             }
-            return _look ?? page.WornCustomization();
+            return _look ?? PartsOf(page.WornCustomization());
         }
 
         private static void UpdateGrid()
@@ -1188,9 +1201,9 @@ namespace FemReshapeEverything
                     var entry = _list[line.Start + c];
                     var tile = TileAt(tiles++);
                     ((RectTransform)tile.transform).anchoredPosition = new Vector2(c * (_tile + Gap), -line.Y);
-                    bool worn = entry.Gear.HasValue
-                        ? equipped != null ? equipped.TryGetValue(entry.Slot, out var realId) && realId == entry.Gear.Value
-                                           : Chosen.TryGetValue(entry.Slot, out var gearId) && gearId == entry.Gear.Value
+                    bool worn = entry.Gear != null
+                        ? equipped != null ? equipped.TryGetValue(entry.Slot, out var realId) && realId == entry.Gear
+                                           : Chosen.TryGetValue(entry.Slot, out var gearId) && gearId == entry.Gear
                         : now != null && entry.Parts.All(p => now.TryGetValue(p.Key, out var id) && id == p.Value);
                     tile.Show(entry, worn);
                 }
@@ -1272,7 +1285,7 @@ namespace FemReshapeEverything
             {
                 return;
             }
-            if (entry.Gear.HasValue)
+            if (entry.Gear != null)
             {
                 ClickGear(entry);
                 return;
@@ -1317,7 +1330,7 @@ namespace FemReshapeEverything
         /// <summary>A piece of gear on (or, clicked again, off) the shown look, on a clone of the equipment.</summary>
         private static void ClickGear(Entry entry)
         {
-            bool off = Chosen.TryGetValue(entry.Slot, out var id) && id == entry.Gear.Value;
+            bool off = Chosen.TryGetValue(entry.Slot, out var id) && id == entry.Gear;
             if (_wear && !off)
             {
                 AskEquip(entry);
@@ -1330,7 +1343,7 @@ namespace FemReshapeEverything
             }
             else
             {
-                Chosen[entry.Slot] = entry.Gear.Value;
+                Chosen[entry.Slot] = entry.Gear;
             }
             bool shown = false;
             try
@@ -1452,8 +1465,8 @@ namespace FemReshapeEverything
             _wearing = true;
             try
             {
-                string body = new JObject { ["Slot"] = entry.Slot.ToString(), ["Template"] = entry.Gear.Value.ToString() }.ToString(Newtonsoft.Json.Formatting.None);
-                string answer = await SPT.Common.Http.RequestHandler.PostJsonAsync("/fem/equip", body);
+                string body = new JObject { ["Slot"] = entry.Slot.ToString(), ["Template"] = entry.Gear.ToString() }.ToString(Newtonsoft.Json.Formatting.None);
+                string answer = await SPTushonka.Common.Http.RequestHandler.PostJsonAsync("/fem/equip", body);
                 JObject root = null;
                 try
                 {
@@ -1466,7 +1479,7 @@ namespace FemReshapeEverything
                 {
                     _wearNote = $"{entry.Name}: not equipped, Fem's server part did not answer (is it installed?)";
                 }
-                else if (root.Value<bool?>("ok") != true)
+                else if (!root.Value<bool>("ok"))
                 {
                     _wearNote = $"{entry.Name}: not equipped, {root.Value<string>("error") ?? "the server said no"}";
                 }
@@ -1634,18 +1647,18 @@ namespace FemReshapeEverything
         /// <summary>The picture a tile asks for: its look on the worn outfit, or the hands mesh.</summary>
         private static object IconFor(Entry entry)
         {
-            if (entry.Gear.HasValue)
+            if (entry.Gear != null)
             {
-                if (!GearItems.TryGetValue(entry.Gear.Value, out var item))
+                if (!GearItems.TryGetValue(entry.Gear, out var item))
                 {
-                    item = PreviewGear.NewItem(entry.Gear.Value);
-                    GearItems[entry.Gear.Value] = item;
+                    item = PreviewGear.NewItem(entry.Gear);
+                    GearItems[entry.Gear] = item;
                 }
                 return item != null ? ItemViewFactory.LoadItemIcon(item) : null;
             }
-            if (entry.Hands.HasValue)
+            if (entry.Hands != null)
             {
-                return LookIcons.Hands(entry.Hands.Value);
+                return LookIcons.Hands(entry.Hands);
             }
             if (_iconBase == null || _bare == null)
             {
@@ -1667,6 +1680,9 @@ namespace FemReshapeEverything
 
         private sealed class Tile : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
+
+            public Tile(System.IntPtr pointer) : base(pointer) { }
+
             private Image _frame, _pic;
             private TMP_Text _name, _file, _wait, _tag;
             private Image _tagBack;
@@ -1855,7 +1871,7 @@ namespace FemReshapeEverything
 
         private static RectTransform NewRect(string name, Transform parent)
         {
-            var go = new GameObject(name, typeof(RectTransform));
+            var go = Il2CppCompat.UiObject(name);
             go.layer = parent.gameObject.layer;
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
@@ -1888,12 +1904,12 @@ namespace FemReshapeEverything
                 return;
             }
             var solver = Singleton<CustomizationSolver>.Instance;
-            foreach (var kv in solver._customizationClothingTemplates.Concat(solver._headTemplates.Select(h => new KeyValuePair<MongoID, CustomizationClothing>(h.Key, h.Value))))
+            foreach (var kv in solver._customizationClothingTemplates.ToManagedDictionary().Concat(solver._headTemplates.ToManagedDictionary().Select(h => new KeyValuePair<MongoID, CustomizationClothing>(h.Key, h.Value))))
             {
                 // Pieces with no model (placeholders such as "BodyParts") cannot be shown, nor can the game's category
                 // nodes ("Head", the parent of every head), which point at a model file that does not exist.
                 var c = kv.Value;
-                if (c == null || c._type == NodeType.Node || byId.ContainsKey(kv.Key) || string.IsNullOrEmpty(c.Prefab?.path) ||
+                if (c == null || c.Category == ECustomizationItemCategory.Node || byId.ContainsKey(kv.Key) || string.IsNullOrEmpty(c.Prefab?.path) ||
                     (c.BodyPart != EBodyModelPart.Head && c.BodyPart != EBodyModelPart.Body && c.BodyPart != EBodyModelPart.Feet && c.BodyPart != EBodyModelPart.Hands))
                 {
                     continue;

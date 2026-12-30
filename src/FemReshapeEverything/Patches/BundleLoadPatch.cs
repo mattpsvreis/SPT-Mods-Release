@@ -1,8 +1,9 @@
 using System.Linq;
 using System.Reflection;
-using System.Threading.Tasks;
 using EFT;
 using HarmonyLib;
+using SPTushonka.Reflection.Il2Cpp;
+using SPTushonka.Reflection.Patching;
 
 namespace FemReshapeEverything.Patches
 {
@@ -10,9 +11,18 @@ namespace FemReshapeEverything.Patches
     /// Tells the prewarmer when the game has finished loading bundles: the raid loading screen (bot outfits), menus,
     /// the hideout and bot spawns all load clothing and gear this way.
     /// </summary>
-    [HarmonyPatch]
     internal static class BundleLoadPatch
     {
+        public static void Enable()
+        {
+            if (Target() == null)
+            {
+                Plugin.Log.LogWarning("Bundle loading not found: prewarm only runs when the reshape is switched on");
+                return;
+            }
+            new LoadPatch().Enable();
+        }
+
         private static MethodBase Target()
         {
             // The overload that takes the pools themselves; the others end up in it.
@@ -21,29 +31,27 @@ namespace FemReshapeEverything.Patches
                                      && !m.GetParameters()[0].ParameterType.IsEnum);
         }
 
-        private static bool Prepare()
+        private sealed class LoadPatch : ModulePatch
         {
-            if (Target() != null)
+            protected override MethodBase GetTargetMethod() => Target();
+
+            [PatchPostfix]
+            public static void Postfix(Il2CppSystem.Threading.Tasks.Task __result)
             {
-                return true;
+                if (__result == null)
+                {
+                    Prewarmer.Request("loading");
+                    return;
+                }
+                WaitThenPrewarm(__result);
             }
-            Plugin.Log.LogWarning("Bundle loading not found: prewarm only runs when the reshape is switched on");
-            return false;
-        }
 
-        private static MethodBase TargetMethod()
-        {
-            return Target();
-        }
-
-        private static void Postfix(Task __result)
-        {
-            if (__result == null)
+            private static async void WaitThenPrewarm(Il2CppSystem.Threading.Tasks.Task task)
             {
+                try { await task.AsManaged(); }
+                catch { }
                 Prewarmer.Request("loading");
-                return;
             }
-            __result.ContinueWith(_ => Prewarmer.Request("loading"), TaskContinuationOptions.ExecuteSynchronously);
         }
     }
 }

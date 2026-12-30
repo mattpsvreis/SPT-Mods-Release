@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
 
 namespace FemReshapeEverything
 {
@@ -82,7 +81,7 @@ namespace FemReshapeEverything
             {
                 if (File.Exists(path))
                 {
-                    return JsonConvert.DeserializeObject<List<SavedSettings>>(File.ReadAllText(path))?.Where(s => s?.Values != null).ToList()
+                    return Il2CppCompat.JsonRead<List<SavedSettings>>(File.ReadAllText(path))?.Where(s => s?.Values != null).ToList()
                            ?? new List<SavedSettings>();
                 }
             }
@@ -126,8 +125,7 @@ namespace FemReshapeEverything
         {
             try
             {
-                WriteWhole(path, JsonConvert.SerializeObject(list, Formatting.Indented,
-                    new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore }));
+                WriteWhole(path, Il2CppCompat.JsonIndented(list, true));
             }
             catch (Exception ex)
             {

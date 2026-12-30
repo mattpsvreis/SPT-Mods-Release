@@ -100,6 +100,29 @@ namespace FemReshapeEverything
             Prewarm.Clear();
         }
 
+        /// <summary>Drops cache-only jobs. A mesh someone is wearing stays queued and is still built.</summary>
+        public static void DropPrewarm()
+        {
+            Prewarm.Clear();
+            var drop = new List<Mesh>();
+            foreach (var kv in Jobs)
+            {
+                if (kv.Value.CreateMesh)
+                {
+                    continue;
+                }
+                kv.Value.Cancelled = true;
+                if (!kv.Value.Started)
+                {
+                    drop.Add(kv.Key);
+                }
+            }
+            foreach (var mesh in drop)
+            {
+                Jobs.Remove(mesh);
+            }
+        }
+
         /// <summary>
         /// Main thread, every frame: finishes completed jobs and starts new ones within the time budget.
         /// onDone gets the job and its mesh, or null and a reason if it failed, or null and no reason for prewarm.

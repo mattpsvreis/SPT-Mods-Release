@@ -12,13 +12,13 @@ using UnityEngine;
 namespace FemReshapeEverything
 {
     /// <summary>
-    /// Reshapes clothing and gear the game has loaded but nobody wears yet (the raid loading screen loads the bots'
-    /// outfits, menus load previews), so the result is waiting in the disk cache when it is put on. Bone names come
-    /// from each skin's bone paths, or for gear from the prefab's own bones (named like the body's), so no skeleton
-    /// is needed.
+    /// Reshapes clothing and gear the game has loaded but nobody wears yet (menus load previews), so the result is
+    /// waiting in the disk cache when it is put on. Bone names come from each skin's bone paths, or for gear from the
+    /// prefab's own bones (named like the body's), so no skeleton is needed.
     ///
-    /// Searching every loaded object is slow, so it only happens after the game finishes loading bundles (and never
-    /// while a raid is being played), and the sorting afterwards is spread over frames.
+    /// Searching every loaded object is slow, so it only happens after the game finishes loading bundles, and the
+    /// sorting afterwards is spread over frames. A raid load already fills memory with the map and the bots, so
+    /// prewarm stays off from the moment the raid exists until the menu is back.
     /// </summary>
     internal static class Prewarmer
     {
@@ -87,8 +87,9 @@ namespace FemReshapeEverything
                 _wanted = false;
                 if (InPlay())
                 {
-                    // Mid-raid and hideout loads are worn at once, so those are built when worn and a search now
-                    // would only add a hitch. Raid loading still prewarms: the world is not being played yet.
+                    // A raid load, a raid, and the hideout wear outfits as they appear. Searching and rebuilding
+                    // every loaded outfit there adds memory on top of the map.
+                    BuildQueue.DropPrewarm();
                     return;
                 }
                 _lastSearch = now;
@@ -99,10 +100,11 @@ namespace FemReshapeEverything
             }
             else if (InPlay())
             {
-                // A search begun while the raid loaded stops once it is played; the rest waits for the next quiet chance.
-                Plugin.Log.LogInfo($"Prewarm after {_jobReason}: stopped as play began, after {_frames} frames");
+                // A search begun in the menu stops once a raid or the hideout starts.
+                Plugin.Log.LogInfo($"Prewarm after {_jobReason}: stopped as the raid or hideout began, after {_frames} frames");
                 _job = null;
                 _wanted = true;
+                BuildQueue.DropPrewarm();
                 return;
             }
 
@@ -128,11 +130,11 @@ namespace FemReshapeEverything
 
         private static bool InRaid()
         {
-            return Singleton<AbstractGame>.Instantiated && Singleton<AbstractGame>.Instance != null
-                   && Singleton<AbstractGame>.Instance.Status == GameStatus.Started;
+            // The raid object exists while the map and the bots load, before the raid is marked started.
+            return Singleton<AbstractGame>.Instantiated && Singleton<AbstractGame>.Instance != null;
         }
 
-        /// <summary>A raid or the hideout is being played: a full search of loaded outfits would hitch the frame.</summary>
+        /// <summary>A raid is loading or playing, or the hideout is open: a full search of loaded outfits would add memory and a hitch.</summary>
         private static bool InPlay()
         {
             if (InRaid())

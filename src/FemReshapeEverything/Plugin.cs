@@ -1107,9 +1107,9 @@ namespace FemReshapeEverything
                                       "outfits someone is wearing.",
                     new AcceptableValueRange<int>(1, 8), new ConfigurationManagerAttributes { Order = 20 }));
             Prewarm = Config.Bind(advanced, "Prewarm loaded outfits", true,
-                new ConfigDescription("Reshape outfits the game has loaded but nobody wears yet (bots' outfits while the " +
-                                      "raid loads), so they are ready in the disk cache when they appear. It checks only after " +
-                                      "the game loads something, never during a raid.", null,
+                new ConfigDescription("Reshape outfits the game has loaded but nobody wears yet, so they are ready in the " +
+                                      "disk cache when they appear. It checks only after the game loads something in the menus, " +
+                                      "and stays off while a raid is loading or playing.", null,
                     new ConfigurationManagerAttributes { Order = 10 }));
             CacheDays = Config.Bind(advanced, "Delete cache unused for (days)", 30,
                 new ConfigDescription("On game start, delete cached results no outfit has used for this many days. 0 keeps them.",

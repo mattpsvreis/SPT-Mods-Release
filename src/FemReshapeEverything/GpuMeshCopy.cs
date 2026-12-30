@@ -211,7 +211,7 @@ namespace FemReshapeEverything
 
         private static byte[] ReadOnce(Func<GraphicsBuffer> get)
         {
-            // Do not dispose a buffer that belongs to the mesh.
+            // ReadBytes copies the mesh data and then releases the view. The mesh keeps its own buffers.
             return Il2CppCompat.ReadBytes(get());
         }
     }

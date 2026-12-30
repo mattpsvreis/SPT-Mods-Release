@@ -329,6 +329,8 @@ namespace FemReshapeEverything
             private bool _placed, _atEnd;
             private float _intended, _lastSet;
             private readonly List<RectTransform> _row = new List<RectTransform>();
+            private readonly List<RectTransform> _tabs = new List<RectTransform>();
+            private int _tabChildCount = -1;
 
             private void LateUpdate()
             {
@@ -353,12 +355,26 @@ namespace FemReshapeEverything
                     _intended = actual;
                 }
 
-                // The tabs before this one (all of them the first time).
-                _row.Clear();
-                for (int i = 0; i < bar.childCount; i++)
+                // The tabs before this one (all of them the first time). Tab components are cached: GetComponent
+                // on every child every LateUpdate is IL2CPP interop, and the Character screen stays open for a while.
+                if (_tabChildCount != bar.childCount)
                 {
-                    var t = bar.GetChild(i) as RectTransform;
-                    if (t == null || t == me || !t.gameObject.activeSelf || t.GetComponent<Tab>() == null)
+                    _tabs.Clear();
+                    for (int i = 0; i < bar.childCount; i++)
+                    {
+                        var child = bar.GetChild(i) as RectTransform;
+                        if (child != null && child.GetComponent<Tab>() != null)
+                        {
+                            _tabs.Add(child);
+                        }
+                    }
+                    _tabChildCount = bar.childCount;
+                }
+                _row.Clear();
+                for (int i = 0; i < _tabs.Count; i++)
+                {
+                    var t = _tabs[i];
+                    if (t == null || t == me || !t.gameObject.activeSelf)
                     {
                         continue;
                     }
@@ -473,7 +489,7 @@ namespace FemReshapeEverything
             Plugin.Log.LogInfo("Reshape tab joined the Character screen tab group");
         }
 
-        private static float _nextWatch;
+        private static float _nextWatch = float.MaxValue;
         private static InventoryScreen _seenScreen;
 
         /// <summary>The Show patches hand over the screen they ran on, so the watch does not search the scene for it.</summary>
@@ -482,25 +498,33 @@ namespace FemReshapeEverything
             if (screen != null)
             {
                 _seenScreen = screen;
+                _nextWatch = 0f;
             }
         }
 
-        /// <summary>Adds the tab if the Character screen is open and a Show patch did not run.</summary>
+        /// <summary>
+        /// Backup for a Show patch that ran before the tab list existed. Show, InitTabs and CheckLater already add
+        /// the tab; this does not poll, and it never searches the scene.
+        /// </summary>
         internal static void WatchOpenScreen()
         {
-            if (Time.realtimeSinceStartup < _nextWatch)
+            if (_nextWatch == float.MaxValue || Time.realtimeSinceStartup < _nextWatch)
             {
                 return;
             }
+            _nextWatch = float.MaxValue;
             var screen = FindOpenScreen();
-            // Closed: look again in a second. Open: keep the tab in place every quarter second.
-            _nextWatch = Time.realtimeSinceStartup + (screen == null ? 1f : 0.25f);
             if (screen == null)
             {
                 return;
             }
-            Ensure(screen);
-            JoinGroup(screen);
+            bool listed = _made != null && _made.gameObject != null && screen._tabDictionary != null
+                          && screen._tabDictionary.ContainsKey(Key);
+            if (!listed)
+            {
+                Ensure(screen);
+                JoinGroup(screen);
+            }
             if (!_laterStarted && screen.isActiveAndEnabled)
             {
                 _laterStarted = true;
@@ -519,13 +543,6 @@ namespace FemReshapeEverything
             if (_seenScreen != null && _seenScreen.isActiveAndEnabled)
             {
                 return _seenScreen;
-            }
-            // Active screens only. FindObjectsOfTypeAll walks every loaded object and hitches the frame.
-            var screen = Object.FindObjectOfType<InventoryScreen>();
-            if (screen != null && screen.isActiveAndEnabled)
-            {
-                _seenScreen = screen;
-                return screen;
             }
             return null;
         }
@@ -658,6 +675,7 @@ namespace FemReshapeEverything
                 {
                     return;
                 }
+                ReshapeTab.NoteScreen(__instance);
                 ReshapeTab.Ensure(__instance);
                 ReshapeTab.JoinGroup(__instance);
             }

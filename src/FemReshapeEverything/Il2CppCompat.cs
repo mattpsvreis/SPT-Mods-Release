@@ -174,15 +174,33 @@ namespace FemReshapeEverything
             return wrapped;
         }
 
-        public static byte[] ReadBytes(GraphicsBuffer buffer)
+        public static byte[] ReadBytes(GraphicsBuffer fromMesh)
         {
-            buffer = MeshBuffer(buffer);
-            if (buffer == null || buffer.m_Ptr == IntPtr.Zero) return null;
-            int bytes = buffer.count * buffer.stride;
-            if (bytes <= 0) return Array.Empty<byte>();
-            var data = new Il2CppStructArray<byte>(bytes);
-            buffer.GetData(new Il2CppSystem.Array(data.Pointer));
-            return ToManaged(data);
+            // GetVertexBuffer hands back a view of the mesh's own GPU buffer. The view has to be disposed after the
+            // read: its finalizer only logs, and the native view stays allocated. Disposing the view leaves the mesh.
+            GraphicsBuffer buffer = MeshBuffer(fromMesh);
+            try
+            {
+                if (buffer == null || buffer.m_Ptr == IntPtr.Zero) return null;
+                int bytes = buffer.count * buffer.stride;
+                if (bytes <= 0) return Array.Empty<byte>();
+                var data = new Il2CppStructArray<byte>(bytes);
+                buffer.GetData(new Il2CppSystem.Array(data.Pointer));
+                return ToManaged(data);
+            }
+            finally
+            {
+                if (buffer != null)
+                {
+                    buffer.Dispose();
+                }
+                // The object the mesh returned is not a usable wrapper on this build, but its finalizer still reports
+                // the leak. The view was released through the wrapper above.
+                if (fromMesh != null && !ReferenceEquals(fromMesh, buffer))
+                {
+                    GC.SuppressFinalize(fromMesh);
+                }
+            }
         }
 
         public static Il2CppStructArray<T> ToIl2Cpp<T>(T[] array) where T : unmanaged => array;

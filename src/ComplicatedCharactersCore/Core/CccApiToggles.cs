@@ -12,7 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using UnityEngine;
 
@@ -209,7 +209,7 @@ namespace ComplicatedCharactersCore
                 _femLooked = true;
                 try
                 {
-                    if (Chainloader.PluginInfos.TryGetValue("com.trappuss.femreshapeeverything", out var info) && info.Instance != null)
+                    if (IL2CPPChainloader.Instance.Plugins.TryGetValue("com.trappuss.femreshapeeverything", out var info) && info.Instance != null)
                     {
                         var t = info.Instance.GetType().Assembly.GetType("FemReshapeEverything.FemApi", false);
                         const BindingFlags f = BindingFlags.Public | BindingFlags.Static;

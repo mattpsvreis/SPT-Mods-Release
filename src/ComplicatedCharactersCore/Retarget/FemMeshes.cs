@@ -4,7 +4,7 @@
 // its copy anyway: with Fem's copy standing on CCC's, the item was left drawing a freed mesh and vanished when either let go.
 using System;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 
 namespace RetargetProto
@@ -20,7 +20,7 @@ namespace RetargetProto
             _looked = true;
             try
             {
-                if (!Chainloader.PluginInfos.TryGetValue("com.trappuss.femreshapeeverything", out var info) || info.Instance == null) return;
+                if (!IL2CPPChainloader.Instance.Plugins.TryGetValue("com.trappuss.femreshapeeverything", out var info) || info.Instance == null) return;
                 var t = info.Instance.GetType().Assembly.GetType("FemReshapeEverything.GearFit", false);
                 var m = t?.GetMethod("BaseOf", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Mesh) }, null);
                 if (m != null && m.ReturnType == typeof(Mesh)) _baseOf = (Func<Mesh, Mesh>)Delegate.CreateDelegate(typeof(Func<Mesh, Mesh>), m);

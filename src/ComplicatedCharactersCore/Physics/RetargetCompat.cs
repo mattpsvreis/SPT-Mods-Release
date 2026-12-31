@@ -11,7 +11,7 @@
 // ApiVersion 1; else the Retarged System plugin's.
 using System;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 using CharacterPhysics;
 
@@ -46,7 +46,7 @@ namespace ComplicatedCharactersCore.Physics
             if (_looked) return _renderers != null;
             var own = Own();
             BepInEx.PluginInfo info = null;
-            if (own == null && (!Chainloader.PluginInfos.TryGetValue(Guid, out info) || info.Instance == null)) return false;   // asked again later
+            if (own == null && (!IL2CPPChainloader.Instance.Plugins.TryGetValue(Guid, out info) || info.Instance == null)) return false;   // asked again later
             _looked = true;
             try
             {

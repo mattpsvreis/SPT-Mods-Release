@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using EFT;
 using UnityEngine;
@@ -17,7 +17,7 @@ namespace ComplicatedCharactersCore
 
         // whether the retarget that runs is CCC's own (an old RetargedSystem.dll left installed can take its place)
         static bool OwnRetarget() =>
-            RetargetPlugin.Instance != null && Chainloader.PluginInfos.TryGetValue(RetargetGuid, out var info)
+            RetargetPlugin.Instance != null && IL2CPPChainloader.Instance.Plugins.TryGetValue(RetargetGuid, out var info)
             && info.Instance != null && info.Instance.GetType().Assembly == typeof(CccTab).Assembly;
 
         static readonly string[] Axes = { "Push left", "Push up", "Push forward", "Scale across", "Scale up", "Scale deep", "Scale all" };
@@ -47,7 +47,7 @@ namespace ComplicatedCharactersCore
             Header("Retarget");
             if (!OwnRetarget())
             {
-                Note(() => Chainloader.PluginInfos.TryGetValue(RetargetGuid, out var info) && info.Instance != null
+                Note(() => IL2CPPChainloader.Instance.Plugins.TryGetValue(RetargetGuid, out var info) && info.Instance != null
                     ? $"The old Retarged System plugin ({info.Metadata.Version}) runs in place of CCC's own retarget. Take RetargedSystem.dll out of BepInEx/plugins/RetargedSystem; keep the folder's other files."
                     : "The retarget has not started. The log says why.");
                 return;

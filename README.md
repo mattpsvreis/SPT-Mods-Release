@@ -1,5 +1,7 @@
 # Complicated Characters Core
 
+**SPT 5.0 fork** — Bundle scans allocate the extraction buffer once. Physics substeps share an animation target, and optional integrations use the IL2CPP plugin registry.
+
 ## Makes modded characters feel alive
 
 CCC brings four systems into one plugin: **faces**, **physics**, **head tracking** and **retarget**. Each one can be

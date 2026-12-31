@@ -134,7 +134,7 @@ namespace ComplicatedCharactersCore
             return false;
         }
 
-        sealed class FaceBonesPeek { public string[] bones; }
+        sealed class FaceBonesPeek { public string[] bones { get; set; } }
 
         // the Face_Bones header is a JSON object name holding "slotIndex": found back from it by its length prefix
         static bool FaceHasEyes(byte[] d)
@@ -145,7 +145,7 @@ namespace ComplicatedCharactersCore
                 {
                     if (d[s] != (byte)'{') continue;
                     int len = BitConverter.ToInt32(d, s - 4);
-                    if (len <= i - s || s + len > d.Length || d[s + len - 1] != (byte)'}') continue;
+                    if (len <= i - s || len > d.Length - s || d[s + len - 1] != (byte)'}') continue;
                     try
                     {
                         var h = Il2CppCompat.JsonRead<FaceBonesPeek>(Encoding.UTF8.GetString(d, s, len));
@@ -162,14 +162,10 @@ namespace ComplicatedCharactersCore
         static int IndexOf(byte[] d, byte[] s, int from)
         {
             if (s.Length == 0) return -1;
-            byte first = s[0];
-            for (int i = Array.IndexOf(d, first, Math.Max(0, from)); i >= 0 && i <= d.Length - s.Length; i = Array.IndexOf(d, first, i + 1))
-            {
-                int k = 1;
-                while (k < s.Length && d[i + k] == s[k]) k++;
-                if (k == s.Length) return i;
-            }
-            return -1;
+            from = Math.Max(0, from);
+            if (from > d.Length - s.Length) return -1;
+            int index = d.AsSpan(from).IndexOf(s);
+            return index < 0 ? -1 : from + index;
         }
 
         // ------------------------------------------------------------------------------------------ UnityFS
@@ -212,44 +208,61 @@ namespace ComplicatedCharactersCore
                 }
                 if (want.Count == 0) return null;
 
-                var o = new MemoryStream();
+                // Keep whole blocks in file order, including the boundaries of serialized nodes.
+                // Size the destination once instead of growing and then copying a MemoryStream.
+                var selected = new List<(long offset, int size, int packed, int kind)>();
                 long at = 0, filePos = blocksAt;
-                for (int b = 0; b < nBlocks; b++)
+                int total = 0;
+                foreach (var block in blocks)
                 {
-                    long end = at + blocks[b].size;
-                    bool needed = want.Any(w => w.off < end && w.off + w.size > at);
-                    if (needed)
+                    long end = at + block.size;
+                    foreach (var node in want)
                     {
-                        fs.Position = filePos;
-                        var raw = r.ReadBytes((int)blocks[b].packed);
-                        var un = Unpack(raw, (int)blocks[b].size, blocks[b].flags & 0x3F);
-                        if (un == null) return null;   // LZMA blocks: not read here
-                        o.Write(un, 0, un.Length);
+                        if (node.off >= end || node.off + node.size <= at) continue;
+                        int kind = block.flags & 0x3F;
+                        if (kind != 0 && kind != 2 && kind != 3) return null;
+                        if (block.packed > int.MaxValue || filePos > fs.Length - block.packed) return null;
+                        int size = checked((int)(kind == 0 ? block.packed : block.size));
+                        total = checked(total + size);
+                        selected.Add((filePos, size, (int)block.packed, kind));
+                        break;
                     }
-                    filePos += blocks[b].packed;
+                    filePos += block.packed;
                     at = end;
                 }
-                return o.ToArray();
+
+                var data = new byte[total];
+                int offset = 0;
+                foreach (var block in selected)
+                {
+                    fs.Position = block.offset;
+                    if (block.kind == 0)
+                        fs.ReadExactly(data, offset, block.size);
+                    else if (!Lz4(r.ReadBytes(block.packed), data.AsSpan(offset, block.size)))
+                        return null;
+                    offset += block.size;
+                }
+                return data;
             }
         }
 
         static byte[] Unpack(byte[] src, int size, int kind)
         {
             if (kind == 0) return src;
-            if (kind == 2 || kind == 3) return Lz4(src, size);
-            return null;
+            if (kind != 2 && kind != 3) return null;
+            var data = new byte[size];
+            return Lz4(src, data) ? data : null;
         }
 
-        static byte[] Lz4(byte[] s, int size)
+        static bool Lz4(byte[] s, Span<byte> d)
         {
-            var d = new byte[size];
             int si = 0, di = 0;
             while (si < s.Length)
             {
                 int token = s[si++];
                 int lit = token >> 4;
                 if (lit == 15) { int b; do { b = s[si++]; lit += b; } while (b == 255); }
-                Buffer.BlockCopy(s, si, d, di, lit);
+                s.AsSpan(si, lit).CopyTo(d.Slice(di));
                 si += lit; di += lit;
                 if (si >= s.Length) break;
                 int off = s[si] | (s[si + 1] << 8);
@@ -258,10 +271,17 @@ namespace ComplicatedCharactersCore
                 if (len == 15) { int b; do { b = s[si++]; len += b; } while (b == 255); }
                 len += 4;
                 int from = di - off;
-                if (from < 0) return null;
-                for (int k = 0; k < len; k++) d[di++] = d[from + k];
+                if (off == 0 || from < 0 || len > d.Length - di) return false;
+                // An overlapping match repeats its prefix. Copy only already decoded bytes.
+                while (len > 0)
+                {
+                    int chunk = Math.Min(len, di - from);
+                    d.Slice(from, chunk).CopyTo(d.Slice(di));
+                    di += chunk;
+                    len -= chunk;
+                }
             }
-            return di == size ? d : null;
+            return di == d.Length;
         }
 
         static string CString(BinaryReader r)

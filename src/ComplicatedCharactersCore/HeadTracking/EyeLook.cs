@@ -220,7 +220,12 @@ namespace ComplicatedCharactersCore.HeadTracking
 
         static Transform Child(Transform head, string name)
         {
-            for (int i = 0; i < head.childCount; i++) if (head.GetChild(i).name == name) return head.GetChild(i);
+            int childCount = head.childCount;
+            for (int i = 0; i < childCount; i++)
+            {
+                var child = head.GetChild(i);
+                if (child.name == name) return child;
+            }
             return null;
         }
 
@@ -241,7 +246,8 @@ namespace ComplicatedCharactersCore.HeadTracking
             double[,] m = new double[3, 3];
             double[] b = new double[3];
             var rows = new List<(Matrix4x4 A, Vector3 p)>();
-            for (int c = 0; c < clips.Length && c + 1 < tree.childCount; c++)
+            int childCount = tree.childCount;
+            for (int c = 0; c < clips.Length && c + 1 < childCount; c++)
             {
                 var info = clips[c];
                 if (info == null) continue;

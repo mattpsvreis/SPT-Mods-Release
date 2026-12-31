@@ -1,5 +1,5 @@
 // What other mods may ask of the retarget, by reflection, with no reference to this DLL: find the type "RetargetProto.RetargetApi"
-// once Chainloader.PluginInfos holds "com.trappuss.retargetproto", and refuse an ApiVersion you don't know.
+// once BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins holds "com.trappuss.retargetproto", and refuse an ApiVersion you don't know.
 // Every call takes the PlayerBody (bodies with no player too: the menu's, the Character screen's). Gear bones are written by the retarget
 // first; Changed(body) fires after, and a mod that appends bones of its own (Fem Reshape's helpers) does so then. Only the retarget's
 // own count of bones is ever written back.

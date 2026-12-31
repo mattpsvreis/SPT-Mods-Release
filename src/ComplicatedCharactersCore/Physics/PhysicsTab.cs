@@ -9,7 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using UnityEngine;
 using CharacterPhysics;
@@ -26,7 +26,7 @@ namespace ComplicatedCharactersCore.Physics
         static Type Api()
         {
             if (_api != null) return _api;
-            if (!Chainloader.PluginInfos.TryGetValue(FemGuid, out var info) || info.Instance == null) { PhysicsPlugin.Log.LogInfo("Fem Reshape not loaded: settings in the F12 config only"); return null; }
+            if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(FemGuid, out var info) || info.Instance == null) { PhysicsPlugin.Log.LogInfo("Fem Reshape not loaded: settings in the F12 config only"); return null; }
             var t = info.Instance.GetType().Assembly.GetType("FemReshapeEverything.PageTabs", false);
             var ver = t?.GetField("ApiVersion", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
             if (t == null || !(ver is int v) || v != 1) { PhysicsPlugin.Log.LogInfo($"Fem Reshape {info.Metadata.Version} has no PageTabs ApiVersion 1 (found {ver ?? "none"}): settings in the F12 config only"); return null; }
@@ -46,7 +46,7 @@ namespace ComplicatedCharactersCore.Physics
             {
                 var t = Api();
                 if (t == null) return;
-                var info = Chainloader.PluginInfos[FemGuid];
+                var info = IL2CPPChainloader.Instance.Plugins[FemGuid];
                 var reg = t.GetMethods(BindingFlags.Public | BindingFlags.Static).FirstOrDefault(m => m.Name == "Register" && m.GetParameters().Length == 5);
                 if (reg == null) { PhysicsPlugin.Log.LogWarning("PageTabs.Register not as expected: settings in the F12 config only"); return; }
                 reg.Invoke(null, new object[] { TabId, "PHYSICS", (Action<RectTransform>)Build, null, null });

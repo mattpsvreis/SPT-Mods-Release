@@ -14,7 +14,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using EFT;
 using UnityEngine;
@@ -66,7 +66,7 @@ namespace ComplicatedCharactersCore
         static Type Api()
         {
             if (_api != null) return _api;
-            if (!Chainloader.PluginInfos.TryGetValue(FemGuid, out var info) || info.Instance == null) return null;
+            if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(FemGuid, out var info) || info.Instance == null) return null;
             var t = info.Instance.GetType().Assembly.GetType("FemReshapeEverything.PageTabs", false);
             var ver = t?.GetField("ApiVersion", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
             if (t == null || !(ver is int v) || v != 1)
@@ -123,8 +123,8 @@ namespace ComplicatedCharactersCore
                 Hooked = true;
                 Physics.PhysicsModule.OwnTab = false;
                 ComplicatedCharactersCore.Faces.FacesModule.OwnTab = false;
-                CccPlugin.Log.LogInfo(Framed ? $"CCC's {Pages.Length} pages added to Fem Reshape {Chainloader.PluginInfos[FemGuid].Metadata.Version}'s sidebar"
-                    : $"CCC tab added to Fem Reshape {Chainloader.PluginInfos[FemGuid].Metadata.Version}'s page");
+                CccPlugin.Log.LogInfo(Framed ? $"CCC's {Pages.Length} pages added to Fem Reshape {IL2CPPChainloader.Instance.Plugins[FemGuid].Metadata.Version}'s sidebar"
+                    : $"CCC tab added to Fem Reshape {IL2CPPChainloader.Instance.Plugins[FemGuid].Metadata.Version}'s page");
             }
             catch (Exception e) { CccPlugin.Log.LogWarning("CCC tab not added to Fem Reshape: " + e); }
         }
@@ -565,7 +565,7 @@ namespace ComplicatedCharactersCore
             if (Time.unscaledTime < _nextRt) return false;
             _nextRt = Time.unscaledTime + 10f;
             // the retarget that runs first: CCC's own, or an old RetargedSystem.dll still installed in its place
-            var running = Chainloader.PluginInfos.TryGetValue(RetargetGuid, out var info) && info.Instance != null ? info.Instance.GetType().Assembly : null;
+            var running = IL2CPPChainloader.Instance.Plugins.TryGetValue(RetargetGuid, out var info) && info.Instance != null ? info.Instance.GetType().Assembly : null;
             foreach (var a in AppDomain.CurrentDomain.GetAssemblies().OrderBy(x => x == running ? 0 : 1))
             {
                 var t = a.GetType("RetargetProto.RetargetApi", false);
@@ -686,7 +686,7 @@ namespace ComplicatedCharactersCore
         static bool Running<T>() where T : CccModule => CccPlugin.Modules.Any(m => m is T && !m.Broken);
 
         static string OwnPlugin(string guid, string name, string where) =>
-            Chainloader.PluginInfos.TryGetValue(guid, out var info)
+            IL2CPPChainloader.Instance.Plugins.TryGetValue(guid, out var info)
                 ? $"The old {name} plugin ({info.Metadata.Version}) is still installed and runs in place of CCC's own: its settings are {where}. Take it out to use CCC's."
                 : $"CCC's {name} has not started. The log says why.";
 

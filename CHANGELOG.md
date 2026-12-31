@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bundle scans allocate the extraction buffer once. Physics substeps share an animation target, and optional integrations use the IL2CPP plugin registry.
+
 ## 3.0.0
 
 - SPT 5.0 port. Needs SPT ~5.0.0.

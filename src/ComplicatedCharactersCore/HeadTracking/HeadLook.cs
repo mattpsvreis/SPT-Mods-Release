@@ -145,7 +145,8 @@ namespace ComplicatedCharactersCore.HeadTracking
             {
                 var t = q.Dequeue();
                 if (t.name == name) return t;
-                for (int i = 0; i < t.childCount; i++) q.Enqueue(t.GetChild(i));
+                int childCount = t.childCount;
+                for (int i = 0; i < childCount; i++) q.Enqueue(t.GetChild(i));
             }
             return null;
         }

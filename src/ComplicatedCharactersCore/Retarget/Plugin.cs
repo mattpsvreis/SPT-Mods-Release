@@ -29,7 +29,7 @@ namespace RetargetProto
     public class RetargetPlugin : BasePlugin
     {
         public const string Version = ComplicatedCharactersCore.CccPlugin.Version;   // 0.10.29 when it moved into CCC
-        public static ComplicatedCharactersCore.CccLog Log;
+        public new static ComplicatedCharactersCore.CccLog Log;
         internal static RetargetPlugin Instance;
         internal static MonoBehaviour Host;
         internal static GameObject HostObject => Host != null ? Host.gameObject : null;

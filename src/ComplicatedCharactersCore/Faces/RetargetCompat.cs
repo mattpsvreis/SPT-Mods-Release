@@ -6,7 +6,7 @@
 // not retargeted), Generation(PlayerBody) (-1 when not), event Changed(PlayerBody).
 using System;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 
 namespace ComplicatedCharactersCore.Faces
@@ -23,7 +23,7 @@ namespace ComplicatedCharactersCore.Faces
         internal static bool Ready()
         {
             if (_looked) return _renderers != null;
-            if (!Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return false;   // asked again later
+            if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(Guid, out var info) || info.Instance == null) return false;   // asked again later
             _looked = true;
             try
             {

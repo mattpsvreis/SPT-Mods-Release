@@ -59,7 +59,8 @@ namespace ComplicatedCharactersCore.Faces
         public static Transform FindTree(Transform skin)
         {
             if (skin == null) return null;
-            for (int i = 0; i < skin.childCount; i++)
+            int childCount = skin.childCount;
+            for (int i = 0; i < childCount; i++)
             {
                 var c = skin.GetChild(i);
                 if (c.name == TreeName && c.childCount > 1) return c;

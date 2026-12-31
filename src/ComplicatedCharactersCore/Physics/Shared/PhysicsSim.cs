@@ -76,6 +76,7 @@ namespace CharacterPhysics
             public Vector3 Last, Now, D;
             public int Root;
             public Quaternion LastRot = Quaternion.identity, NowRot = Quaternion.identity;
+            internal Quaternion TargetRot;
             public Vector3 LPrev, LLast;
             // 0.2.5: the EFT bone its chain hangs from; how much it is held to its rest place against its parent each step
             // (0 = swings freely, 1 = follows the body as without physics), set by the caller (hair under head gear)
@@ -306,8 +307,9 @@ namespace CharacterPhysics
             Index[t.name] = idx;
             made?.Invoke(t, anchor);
 
-            var kids = new List<Transform>();
-            for (int i = 0; i < t.childCount; i++) kids.Add(t.GetChild(i));
+            int childCount = t.childCount;
+            var kids = new List<Transform>(childCount);
+            for (int i = 0; i < childCount; i++) kids.Add(t.GetChild(i));
             float own = 0f;
             Transform farEnd = null;
             foreach (var k in kids)
@@ -480,13 +482,16 @@ namespace CharacterPhysics
             // 0.2.6: the skull centre this frame (the head bone is where the animation put it)
             Vector3 hc = skull ? HeadCentre() : Vector3.zero;
             Vector3 up = skull ? HeadBone.TransformDirection(HeadDir).normalized : Vector3.up;
+            // Only Show writes the bones. All substeps interpolate toward the same animated rotation.
+            foreach (var p in parts)
+                if (!p.Sim) p.TargetRot = p.T.rotation;
             for (int k = 0; k < steps; k++)
             {
                 float f = (k + 1f) / steps;
                 foreach (var p in parts)
                 {
                     p.Now = steps == 1 ? p.Target : Vector3.Lerp(p.Last, p.Target, f);
-                    if (!p.Sim) p.NowRot = steps == 1 ? p.T.rotation : Quaternion.Slerp(p.LastRot, p.T.rotation, f);
+                    if (!p.Sim) p.NowRot = steps == 1 ? p.TargetRot : Quaternion.Slerp(p.LastRot, p.TargetRot, f);
                 }
                 foreach (var p in parts)
                 {
@@ -556,7 +561,7 @@ namespace CharacterPhysics
             foreach (var p in parts)
             {
                 p.Last = p.Target;
-                if (!p.Sim) p.LastRot = p.T.rotation;
+                if (!p.Sim) p.LastRot = p.TargetRot;
             }
             Show(alpha);
         }

@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 // Test aid, off unless Debug / Test file control is on: a test script drives head tracking through files in
 // BepInEx/CCC_test. ask.json (read 4 times a second):
 //   {"seq": 3, "mode": "mouse" | "drift" | "rest" | "", "mouse": [0.2, 0.6], "screen": [866, 1232], "away": false, "picture": "tag", "hold": true, "quit": false}
@@ -183,7 +184,7 @@ namespace ComplicatedCharactersCore.HeadTracking
             string fem = "no Fem";
             try
             {
-                var t = BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("com.trappuss.femreshapeeverything", out var info) && info.Instance != null
+                var t = BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.TryGetValue("com.trappuss.femreshapeeverything", out var info) && info.Instance != null
                     ? info.Instance.GetType().Assembly.GetType("FemReshapeEverything.PageTabs", false) : null;
                 var list = t?.GetField("Entries", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.GetValue(null) as IEnumerable;
                 if (list != null)
@@ -225,7 +226,7 @@ namespace ComplicatedCharactersCore.HeadTracking
             if (p.Length != 3) { CccPlugin.Log.LogWarning("test aid: cfg key '" + key + "' is not guid|section|key"); return; }
             var def = new BepInEx.Configuration.ConfigDefinition(p[1], p[2]);
             // the plugins' object is hidden from FindObjectsOfType: the chainloader's list holds them
-            if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(p[0], out var info) && info.Instance is BepInEx.Unity.IL2CPP.BasePlugin pl)
+            if (BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.TryGetValue(p[0], out var info) && info.Instance is BepInEx.Unity.IL2CPP.BasePlugin pl)
             {
                 if (pl.Config.ContainsKey(def))
                 {
@@ -339,7 +340,7 @@ namespace ComplicatedCharactersCore.HeadTracking
                     if (img == null) throw new Exception("no picture on screen shows the menu camera");
                     var canvas = img.canvas;
                     Camera uiCam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-                    var corners = new Vector3[4];
+                    var corners = new Il2CppStructArray<Vector3>(4);
                     img.rectTransform.GetWorldCorners(corners);
                     Vector2 lo = RectTransformUtility.WorldToScreenPoint(uiCam, corners[0]), hi = RectTransformUtility.WorldToScreenPoint(uiCam, corners[2]);
                     var uv = img.uvRect;

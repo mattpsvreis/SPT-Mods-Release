@@ -29,7 +29,7 @@ namespace ComplicatedCharactersCore
             Host = plugin.AddComponent<CccHost>();
             return Host;
         }
-        internal static CccLog Log;
+        internal new static CccLog Log;
         internal static ConfigFile Cfg;
         internal static readonly List<CccModule> Modules = new List<CccModule>();
 

@@ -7,15 +7,6 @@ using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
-namespace BepInEx.Bootstrap
-{
-    /// <summary>SPT 4.1 Chainloader.PluginInfos, mapped onto BepInEx 6's IL2CPP chainloader.</summary>
-    internal static class Chainloader
-    {
-        public static Dictionary<string, BepInEx.PluginInfo> PluginInfos => IL2CPPChainloader.Instance.Plugins;
-    }
-}
-
 namespace ComplicatedCharactersCore
 {
     internal static class Il2CppCompat
@@ -44,8 +35,8 @@ namespace ComplicatedCharactersCore
         public static T[] ToManaged<T>(Il2CppStructArray<T> array) where T : unmanaged
         {
             if (array == null) return null;
-            var copy = new T[array.Length];
-            for (int i = 0; i < array.Length; i++) copy[i] = array[i];
+            var copy = array.AsSpan().ToArray();
+            GC.KeepAlive(array);
             return copy;
         }
 

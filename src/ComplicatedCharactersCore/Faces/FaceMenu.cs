@@ -9,7 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using EFT;
 using TMPro;
 using UnityEngine;
@@ -287,7 +287,7 @@ namespace ComplicatedCharactersCore.Faces
         {
             try
             {
-                if (!Chainloader.PluginInfos.TryGetValue(FemGuid, out var info) || info.Instance == null) { FacesPlugin.Log.LogInfo("Faces menu: Fem Reshape not loaded, own window (" + FacesPlugin.MenuKey.Value + ")"); return; }
+                if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(FemGuid, out var info) || info.Instance == null) { FacesPlugin.Log.LogInfo("Faces menu: Fem Reshape not loaded, own window (" + FacesPlugin.MenuKey.Value + ")"); return; }
                 var t = info.Instance.GetType().Assembly.GetType("FemReshapeEverything.PageTabs", false);
                 var ver = t?.GetField("ApiVersion", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
                 if (t == null || !(ver is int v) || v != 1) { FacesPlugin.Log.LogInfo($"Faces menu: Fem Reshape {info.Metadata.Version} has no PageTabs ApiVersion 1 (found {ver ?? "none"}), own window"); return; }

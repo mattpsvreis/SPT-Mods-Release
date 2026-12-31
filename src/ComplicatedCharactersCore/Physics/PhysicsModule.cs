@@ -17,7 +17,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using BepInEx;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using CharacterPhysics;
 using UnityEngine;
@@ -253,7 +253,7 @@ namespace ComplicatedCharactersCore.Physics
         {
             // every plugin's Awake has run by now, so the old plugin is in PluginInfos if it is installed, and its Awake has patched
             // the game unless it failed (then neither copy would run)
-            if (Chainloader.PluginInfos.ContainsKey(PhysicsPlugin.OldGuid))
+            if (IL2CPPChainloader.Instance.Plugins.ContainsKey(PhysicsPlugin.OldGuid))
             {
                 if (HarmonyLib.Harmony.HasAnyPatches(PhysicsPlugin.OldGuid))
                 {

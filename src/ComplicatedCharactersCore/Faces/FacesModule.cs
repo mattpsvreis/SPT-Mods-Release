@@ -19,7 +19,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using UnityEngine;
 
@@ -250,7 +250,7 @@ namespace ComplicatedCharactersCore.Faces
 
         public override void Start(MonoBehaviour host)
         {
-            if (Chainloader.PluginInfos.ContainsKey(FacesPlugin.OldGuid))
+            if (IL2CPPChainloader.Instance.Plugins.ContainsKey(FacesPlugin.OldGuid))
             {
                 if (HarmonyLib.Harmony.HasAnyPatches(FacesPlugin.OldGuid))
                 {

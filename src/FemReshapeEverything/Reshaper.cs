@@ -413,13 +413,23 @@ namespace FemReshapeEverything
             GearReader.InvalidateReads();
         }
 
+        private static bool HasTrackedMesh(SkinnedMeshRenderer renderer, Tracked tracked)
+        {
+            if (renderer == null)
+            {
+                return false;
+            }
+            var mesh = renderer.sharedMesh;
+            return mesh != null && GearFit.BaseOf(mesh) == tracked.Fem.Mesh;
+        }
+
         /// <summary>Sets every reshaped renderer's shape weights from the current settings.</summary>
         public static void ApplyWeights()
         {
             _resolveVersion++;
             foreach (var kv in Swapped)
             {
-                if (kv.Key != null && kv.Key.sharedMesh != null && GearFit.BaseOf(kv.Key.sharedMesh) == kv.Value.Fem.Mesh)
+                if (HasTrackedMesh(kv.Key, kv.Value))
                 {
                     SetWeights(kv.Key, kv.Value.Fem, kv.Value.Skin);
                     kv.Value.WeightStamp = WeightStamp(kv.Value, kv.Key);
@@ -1166,7 +1176,8 @@ namespace FemReshapeEverything
 
         private static bool CarriesShapes(Mesh mesh)
         {
-            for (int s = 0; s < mesh.blendShapeCount; s++)
+            int shapeCount = mesh.blendShapeCount;
+            for (int s = 0; s < shapeCount; s++)
             {
                 if (mesh.GetBlendShapeName(s).StartsWith(MeshBuilder.ShapeName + "_", StringComparison.Ordinal))
                 {
@@ -2034,7 +2045,7 @@ namespace FemReshapeEverything
                 foreach (var kv in Swapped)
                 {
                     if (kv.Value.Skin.Body == body && !kv.Value.Skin.Gear && kv.Key != null && kv.Key.enabled
-                        && kv.Key.gameObject.activeInHierarchy && kv.Key.sharedMesh != null && GearFit.BaseOf(kv.Key.sharedMesh) == kv.Value.Fem.Mesh)
+                        && kv.Key.gameObject.activeInHierarchy && HasTrackedMesh(kv.Key, kv.Value))
                     {
                         BodyTracked.Add(kv.Value);
                     }
@@ -2192,7 +2203,7 @@ namespace FemReshapeEverything
             {
                 var t = kv.Value;
                 var rig = t.Rig;
-                if (rig == null || kv.Key == null || kv.Key.sharedMesh == null || GearFit.BaseOf(kv.Key.sharedMesh) != t.Fem.Mesh)
+                if (rig == null || !HasTrackedMesh(kv.Key, t))
                 {
                     continue;
                 }

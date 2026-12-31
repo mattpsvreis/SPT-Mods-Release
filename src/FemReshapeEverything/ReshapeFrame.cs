@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,6 +19,8 @@ namespace FemReshapeEverything
     /// </summary>
     internal sealed partial class ReshapePage
     {
+        internal readonly Dictionary<IntPtr, PageTabs.RowState> _pluginRows = new Dictionary<IntPtr, PageTabs.RowState>();
+
         private static readonly Color CLabel = Hex(0xc5c4b3), CHeader = Hex(0xc8d3c4), CBright = Hex(0xe7e5d4), CDim = Hex(0x7d7d72),
             CFaint = Hex(0x4b4c47), CGold = Hex(0xd9bf59), COff = Hex(0x8c5a4f), CSel = Hex(0xcadbe1), CInk = Hex(0x141718);
         private const float SideWidth = 236f, HeadHeight = 92f, HelpOpen = 108f, NavHeight = 38f, SectionHeight = 40f;
@@ -1003,7 +1006,7 @@ namespace FemReshapeEverything
             _pin.gameObject.SetActive(false);
         }
 
-        private readonly Vector3[] _corners = new Vector3[4];
+        private readonly Il2CppStructArray<Vector3> _corners = new Il2CppStructArray<Vector3>(4);
 
         private void UpdatePin()
         {

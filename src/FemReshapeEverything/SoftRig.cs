@@ -810,7 +810,8 @@ namespace FemReshapeEverything
             {
                 return root;
             }
-            for (int i = 0; i < root.childCount; i++)
+            int childCount = root.childCount;
+            for (int i = 0; i < childCount; i++)
             {
                 var found = Find(root.GetChild(i), name);
                 if (found != null)

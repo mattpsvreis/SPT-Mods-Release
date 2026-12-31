@@ -1,5 +1,7 @@
 # Fem Reshape Everything
 
+**SPT 5.0 fork** — Mesh processing reads blend shapes from Unity’s native buffers and avoids extra vertex copies. Inventory tabs release their callbacks when destroyed.
+
 ## The successor to [DLC - Vanilla Fem Clothing](https://sp-mod.com/mod/1994/dlc-vanilla-fem-clothing)
 
 A BepInEx client plugin for SPT 5.0 that reshapes the clothing, gear and first-person hands to be more lady-like OOoOooo and It works on any outfit, modded clothing and gear included. No more bundles, no more broken materials and mismatched names. Open the character screen and pick

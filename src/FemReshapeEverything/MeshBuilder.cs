@@ -1342,7 +1342,7 @@ namespace FemReshapeEverything
         }
 
         /// <summary>Vertices at the same position (UV and hard-edge splits) share one index, 0.1 mm apart at most.</summary>
-        internal static int[] Weld(Vector3[] v)
+        internal static int[] Weld(ReadOnlySpan<Vector3> v)
         {
             int n = v.Length;
             var weld = new int[n];
@@ -1370,27 +1370,32 @@ namespace FemReshapeEverything
                 return Weld(v);
             }
             var weld = new int[n];
-            var byPos = new Dictionary<long, List<int>>(n, MixedLong.Instance);
+            // Keep representatives in insertion order. A seam can match more than one facing.
+            var byPos = new Dictionary<long, int>(n, MixedLong.Instance);
+            var next = new int[n];
             for (int i = 0; i < n; i++)
             {
                 long key = PositionKey(v[i]);
-                if (!byPos.TryGetValue(key, out var reps))
+                weld[i] = i;
+                if (!byPos.TryGetValue(key, out int r))
                 {
-                    byPos[key] = reps = new List<int>(1);
+                    byPos.Add(key, i);
+                    continue;
                 }
-                weld[i] = -1;
-                foreach (int r in reps)
+                while (true)
                 {
                     if (Vector3.Dot(normals[r], normals[i]) > 0f)
                     {
                         weld[i] = r;
                         break;
                     }
-                }
-                if (weld[i] < 0)
-                {
-                    reps.Add(i);
-                    weld[i] = i;
+                    // Zero ends the chain since a later representative always has a positive index.
+                    if (next[r] == 0)
+                    {
+                        next[r] = i;
+                        break;
+                    }
+                    r = next[r];
                 }
             }
             return weld;

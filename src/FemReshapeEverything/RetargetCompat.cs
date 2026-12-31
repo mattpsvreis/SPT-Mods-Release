@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using EFT;
 using UnityEngine;
@@ -132,7 +132,7 @@ namespace FemReshapeEverything
         /// <summary>The retarget's own settings in its "Shared" section.</summary>
         public static List<ConfigEntryBase> Shared()
         {
-            if (!Installed || !Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null)
+            if (!Installed || !IL2CPPChainloader.Instance.Plugins.TryGetValue(Guid, out var info) || info.Instance == null)
             {
                 return new List<ConfigEntryBase>();
             }
@@ -253,7 +253,7 @@ namespace FemReshapeEverything
                 return;
             }
             _looked = true;
-            if (!Chainloader.PluginInfos.ContainsKey(Guid))
+            if (!IL2CPPChainloader.Instance.Plugins.ContainsKey(Guid))
             {
                 return;
             }

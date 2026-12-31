@@ -178,8 +178,7 @@ namespace FemReshapeEverything
             public Action Reset;
         }
 
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RectTransform, RowState> RowStates =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<RectTransform, RowState>();
+        // Native wrappers can be recreated. Keep callbacks on the owning page until its UI is discarded.
 
         /// <summary>
         /// For a row a helper above returned: changed says whether its value differs from its default (the row then
@@ -192,11 +191,11 @@ namespace FemReshapeEverything
             {
                 return;
             }
-            RowStates.Remove(row);
-            RowStates.Add(row, new RowState { Changed = changed, Reset = reset });
+            PageOf(row)._pluginRows[row.Pointer] = new RowState { Changed = changed, Reset = reset };
         }
 
-        internal static RowState RowStateOf(RectTransform row) => row != null && RowStates.TryGetValue(row, out var state) ? state : null;
+        internal static RowState RowStateOf(RectTransform row) =>
+            row != null && Page != null && Page._pluginRows.TryGetValue(row.Pointer, out var state) ? state : null;
 
         /// <summary>
         /// Takes a tab off the page from the next time it opens (an open page keeps it until then); false if no tab had that

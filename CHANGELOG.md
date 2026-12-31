@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Mesh processing reads blend shapes from Unity’s native buffers and avoids extra vertex copies. Inventory tabs release their callbacks when destroyed.
+
 ## 3.0.0
 
 - SPT 5.0 port. Needs SPT ~5.0.0.

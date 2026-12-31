@@ -35,6 +35,14 @@ namespace FemReshapeEverything
             return new Il2CppTabController(show, hide);
         }
 
+        internal static void Release(ITabController controller)
+        {
+            if (controller != null)
+            {
+                Kept.Remove(controller.Pointer);
+            }
+        }
+
         Il2CppTabController Live()
         {
             return Kept.TryGetValue(Pointer, out var live) ? live : this;

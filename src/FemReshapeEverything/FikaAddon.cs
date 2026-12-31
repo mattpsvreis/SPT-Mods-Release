@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using Mono.Cecil;
 using UnityEngine;
 
@@ -24,7 +24,7 @@ namespace FemReshapeEverything
         internal static void TryLoad(GameObject host)
         {
             string path = Path.Combine(Path.GetDirectoryName(typeof(FikaAddon).Assembly.Location), FileName);
-            bool fika = Chainloader.PluginInfos.ContainsKey(FikaGuid);
+            bool fika = IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaGuid);
             if (!fika)
             {
                 Plugin.Log.LogInfo("Fika is not running: shapes are not shared");

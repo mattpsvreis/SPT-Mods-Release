@@ -92,7 +92,7 @@ namespace FemReshapeEverything
 
         private static bool _applyingPreset;
 
-        internal static FemLog Log;
+        internal new static FemLog Log;
         internal static Dictionary<string, FemTemplate> Templates = new Dictionary<string, FemTemplate>();
 
         internal static ConfigEntry<bool> Reshape;

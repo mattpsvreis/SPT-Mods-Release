@@ -142,7 +142,8 @@ namespace FemReshapeEverything
                 }
                 ordered[Key] = tab;
                 var page = new ReshapePage(screen, tasks);
-                Controller = Il2CppTabController.Bind(page.Show, page.TryHide);
+                pin.Page = page;
+                Controller = pin.Binding = Il2CppTabController.Bind(page.Show, page.TryHide);
                 tab.Init(Controller);
                 screen._tabDictionary = ordered.ToIl2CppDictionary();
                 ShowHeld(tab);
@@ -325,6 +326,19 @@ namespace FemReshapeEverything
 
             public float Step;
             public RectTransform Back;
+            internal ReshapePage Page;
+            internal ITabController Binding;
+
+            private void OnDestroy()
+            {
+                // A screen may be replaced before Unity finishes destroying its old tab.
+                if (Binding != null && Controller?.Pointer == Binding.Pointer)
+                {
+                    Controller = null;
+                }
+                Il2CppTabController.Release(Binding);
+                Page?.Release();
+            }
 
             private bool _placed, _atEnd;
             private float _intended, _lastSet;
@@ -357,10 +371,11 @@ namespace FemReshapeEverything
 
                 // The tabs before this one (all of them the first time). Tab components are cached: GetComponent
                 // on every child every LateUpdate is IL2CPP interop, and the Character screen stays open for a while.
-                if (_tabChildCount != bar.childCount)
+                int childCount = bar.childCount;
+                if (_tabChildCount != childCount)
                 {
                     _tabs.Clear();
-                    for (int i = 0; i < bar.childCount; i++)
+                    for (int i = 0; i < childCount; i++)
                     {
                         var child = bar.GetChild(i) as RectTransform;
                         if (child != null && child.GetComponent<Tab>() != null)
@@ -368,7 +383,7 @@ namespace FemReshapeEverything
                             _tabs.Add(child);
                         }
                     }
-                    _tabChildCount = bar.childCount;
+                    _tabChildCount = childCount;
                 }
                 _row.Clear();
                 for (int i = 0; i < _tabs.Count; i++)
@@ -387,39 +402,48 @@ namespace FemReshapeEverything
                 {
                     return;
                 }
-                RectTransform last = null, before = null;
+                RectTransform last = null;
+                float lastRight = float.NegativeInfinity;
                 foreach (var t in _row)
                 {
-                    if (last == null || Right(t) > Right(last))
+                    float right = Right(t);
+                    if (last == null || right > lastRight)
                     {
                         last = t;
+                        lastRight = right;
                     }
                 }
+                float lastLeft = Left(last);
+                float previousRight = float.NegativeInfinity;
                 foreach (var t in _row)
                 {
-                    if (t != last && Left(t) < Left(last) && (before == null || Right(t) > Right(before)))
+                    if (t != last && Left(t) < lastLeft)
                     {
-                        before = t;
+                        previousRight = Mathf.Max(previousRight, Right(t));
                     }
                 }
-                if (me.anchorMin != last.anchorMin || me.anchorMax != last.anchorMax || me.pivot != last.pivot)
+                var min = last.anchorMin;
+                var max = last.anchorMax;
+                var pivot = last.pivot;
+                if (me.anchorMin != min || me.anchorMax != max || me.pivot != pivot)
                 {
-                    me.anchorMin = last.anchorMin;
-                    me.anchorMax = last.anchorMax;
-                    me.pivot = last.pivot;
+                    me.anchorMin = min;
+                    me.anchorMax = max;
+                    me.pivot = pivot;
                 }
                 // The row's own gap (the game's tabs overlap a little at their slanted ends).
-                float width = Right(last) - Left(last);
-                float gap = before != null ? Left(last) - Right(before) : Step - width;
+                float width = lastRight - lastLeft;
+                float gap = float.IsNegativeInfinity(previousRight) ? Step - width : lastLeft - previousRight;
                 gap = Mathf.Clamp(gap, -0.5f * width, 40f);
-                float want = Right(last) + gap;
+                float want = lastRight + gap;
                 _intended = want;
 
                 // Never past BACK or the screen's right edge. Local points, because GetWorldCorners
                 // does not fill a managed array on this build and a zero corner clamps the tab off the left.
                 float limit = float.MaxValue;
                 var canvas = bar.GetComponentInParent<Canvas>();
-                if (canvas != null && canvas.rootCanvas != null && canvas.rootCanvas.transform is RectTransform root)
+                var rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                if (rootCanvas != null && rootCanvas.transform is RectTransform root)
                 {
                     Vector3 right = root.TransformPoint(new Vector3(root.rect.xMax, 0f, 0f));
                     limit = bar.InverseTransformPoint(right).x;
@@ -442,7 +466,7 @@ namespace FemReshapeEverything
                         ? $"Reshape tab: no room after {last.name} before BACK, kept at the right end over it"
                         : $"Reshape tab: after {last.name}");
                 }
-                if (atEnd && me.GetSiblingIndex() != bar.childCount - 1)
+                if (atEnd && me.GetSiblingIndex() != childCount - 1)
                 {
                     // Over the tab it covers, so it shows and takes the click.
                     me.SetAsLastSibling();
@@ -581,7 +605,7 @@ namespace FemReshapeEverything
                 bool listed = screen._tabDictionary != null && screen._tabDictionary.ContainsKey(Key);
                 if (last.HasValue && last.Value == Key && (Controller == null || !listed))
                 {
-                    controller._LastSelectedTab_k__BackingField = default;
+                    controller._LastSelectedTab_k__BackingField = new Il2CppSystem.Nullable<EInventoryTab>(false, default);
                 }
             }
             catch (Exception ex)
@@ -721,7 +745,7 @@ namespace FemReshapeEverything
     }
 
     /// <summary>The Reshape page, made the first time it is shown.</summary>
-    internal sealed partial class ReshapePage : ITabController
+    internal sealed partial class ReshapePage
     {
         private static readonly MemberInfo ProfileField = Il2CppCompat.Field(typeof(InventoryScreen), "_profile");
         private static readonly MemberInfo EquippedSuitesField = Il2CppCompat.Field(typeof(InventoryScreen), "_equippedSuites");
@@ -886,9 +910,29 @@ namespace FemReshapeEverything
             }
         }
 
-        /// <summary>Throws away a page that failed to be made, so it is made again next time.</summary>
+        /// <summary>Disconnect the page when the inventory screen destroys its tab.</summary>
+        internal void Release()
+        {
+            TryHide();
+            if (Current == this)
+            {
+                Current = null;
+            }
+            Discard();
+        }
+
+        /// <summary>Clear built controls and callbacks so a later open can rebuild them.</summary>
         private void Discard()
         {
+            if (PageTabs.Page == this)
+            {
+                PageTabs.Page = null;
+            }
+            _pluginRows.Clear();
+            foreach (var section in _sections)
+            {
+                Il2CppTabController.Release(section.Binding);
+            }
             if (_root != null)
             {
                 Object.Destroy(_root);
@@ -1047,7 +1091,8 @@ namespace FemReshapeEverything
                 rt.anchoredPosition = new Vector2(i * step, 2f + reach);
                 tabWidth = Mathf.Max(tabWidth, rt.rect.width);
                 var section = _sections[i];
-                tab.Init(Il2CppTabController.Bind(section.Show, section.TryHide));
+                section.Binding = Il2CppTabController.Bind(section.Show, section.TryHide);
+                tab.Init(section.Binding);
                 tabs.Add(tab);
             }
             strip.sizeDelta = new Vector2((_sections.Count - 1) * step + Mathf.Max(tabWidth, step), 0f);
@@ -1461,7 +1506,7 @@ namespace FemReshapeEverything
                         turntable.Init(view.ModelPlayerPoser.transform);
                         turntable.SetRotation(yaw);
                     }
-                });
+                }).AsManaged();
             }
             catch (Exception ex)
             {
@@ -2792,7 +2837,7 @@ namespace FemReshapeEverything
         /// </summary>
         internal string HeadBlock(MongoID head)
         {
-            if (FemServer.SavesHeads != true && !BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(HeadSaverGuid))
+            if (FemServer.SavesHeads != true && !BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey(HeadSaverGuid))
             {
                 return FemServer.SavesHeads == null ? null : "saving a head needs Fem's server part, which is not installed";
             }
@@ -4064,7 +4109,7 @@ namespace FemReshapeEverything
         /// <summary>Opens the settings window (F12) at this mod's settings.</summary>
         private static void OpenSettings()
         {
-            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("com.bepis.bepinex.configurationmanager", out var info) || info.Instance == null)
+            if (!BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.TryGetValue("com.bepis.bepinex.configurationmanager", out var info) || info.Instance == null)
             {
                 Toast("The settings window (Configuration Manager) is not installed", true);
                 return;
@@ -4618,11 +4663,12 @@ namespace FemReshapeEverything
         }
 
         /// <summary>One section of settings and its tab.</summary>
-        private sealed class Section : ITabController
+        private sealed class Section
         {
             public readonly string Name;
             public readonly GameObject Root;
             public readonly VerticalLayoutGroup Layout;
+            public ITabController Binding;
             public readonly List<ConfigEntryBase> Entries = new List<ConfigEntryBase>();
             public readonly List<LayoutElement> Headers = new List<LayoutElement>();
             // A plugin tab's own refreshers (PageTabs.Refresh); Fem's sections refresh with the page.

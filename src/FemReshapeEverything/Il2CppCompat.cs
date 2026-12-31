@@ -7,15 +7,6 @@ using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
-namespace BepInEx.Bootstrap
-{
-    /// <summary>SPT 4.1 Chainloader.PluginInfos, mapped onto BepInEx 6's IL2CPP chainloader.</summary>
-    internal static class Chainloader
-    {
-        public static Dictionary<string, BepInEx.PluginInfo> PluginInfos => IL2CPPChainloader.Instance.Plugins;
-    }
-}
-
 namespace FemReshapeEverything
 {
     internal static class Il2CppCompat
@@ -129,8 +120,8 @@ namespace FemReshapeEverything
         public static T[] ToManaged<T>(Il2CppStructArray<T> array) where T : unmanaged
         {
             if (array == null) return null;
-            var copy = new T[array.Length];
-            for (int i = 0; i < array.Length; i++) copy[i] = array[i];
+            var copy = array.AsSpan().ToArray();
+            GC.KeepAlive(array);
             return copy;
         }
 
@@ -143,6 +134,16 @@ namespace FemReshapeEverything
         }
 
         public static T[] ToManaged<T>(T[] array) => array;
+
+        // This Unity wrapper calls AsSpan on all three arguments, including optional outputs.
+        // A managed array is copied on input only. Read back the buffer Unity actually wrote.
+        internal static Vector3[] FrameDeltas(Mesh mesh, int shape, int frame, int count)
+        {
+            var vertices = new Il2CppStructArray<Vector3>(count);
+            var unused = new Il2CppStructArray<Vector3>(0);
+            mesh.GetBlendShapeFrameVertices(shape, frame, vertices, unused, unused);
+            return ToManaged(vertices);
+        }
 
         public static Vector3[] Vertices(Mesh mesh) => mesh == null ? null : ToManaged(mesh.vertices);
         public static Vector3[] Normals(Mesh mesh) => mesh == null ? null : ToManaged(mesh.normals);

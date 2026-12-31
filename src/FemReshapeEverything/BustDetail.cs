@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -81,7 +83,7 @@ namespace FemReshapeEverything
                 }
 
                 // Decide each edge once, by its two positions, so both sides of a UV seam split alike.
-                var weld = MeshBuilder.Weld(v.ToArray());
+                var weld = MeshBuilder.Weld(CollectionsMarshal.AsSpan(v));
                 split.Clear();
                 mid.Clear();
                 bool any = false;
@@ -351,7 +353,7 @@ namespace FemReshapeEverything
             }
             if (src.HasVertexAttribute(VertexAttribute.Color))
             {
-                var colors = new List<Color>();
+                var colors = new List<Color>(n);
                 var colorBuf = new Il2CppSystem.Collections.Generic.List<Color>();
                 src.GetColors(colorBuf);
                 colors.AddRange(colorBuf.ToManagedList());
@@ -365,7 +367,7 @@ namespace FemReshapeEverything
                 {
                     continue;
                 }
-                var uvs = new List<Vector4>();
+                var uvs = new List<Vector4>(n);
                 var uvBuf = new Il2CppSystem.Collections.Generic.List<Vector4>();
                 src.GetUVs(ch, uvBuf);
                 uvs.AddRange(uvBuf.ToManagedList());
@@ -397,17 +399,23 @@ namespace FemReshapeEverything
             mesh.bounds = src.bounds;
 
             // The mesh's own blend shapes, in the same order so their weights still match.
+            int shapeCount = src.blendShapeCount;
+            if (shapeCount == 0)
+            {
+                return;
+            }
             int from = src.vertexCount;
-            var dv = new Vector3[from];
-            var dn = new Vector3[from];
-            var dt = new Vector3[from];
-            for (int shape = 0; shape < src.blendShapeCount; shape++)
+            var dv = new Il2CppStructArray<Vector3>(from);
+            var dn = new Il2CppStructArray<Vector3>(from);
+            var dt = new Il2CppStructArray<Vector3>(from);
+            for (int shape = 0; shape < shapeCount; shape++)
             {
                 string name = src.GetBlendShapeName(shape);
-                for (int f = 0; f < src.GetBlendShapeFrameCount(shape); f++)
+                int frameCount = src.GetBlendShapeFrameCount(shape);
+                for (int f = 0; f < frameCount; f++)
                 {
                     src.GetBlendShapeFrameVertices(shape, f, dv, dn, dt);
-                    mesh.AddBlendShapeFrame(name, src.GetBlendShapeFrameWeight(shape, f), Extended(job, dv), Extended(job, dn), Extended(job, dt));
+                    mesh.AddBlendShapeFrame(name, src.GetBlendShapeFrameWeight(shape, f), Extended(job, dv.AsSpan()), Extended(job, dn.AsSpan()), Extended(job, dt.AsSpan()));
                 }
             }
         }
@@ -424,11 +432,20 @@ namespace FemReshapeEverything
             }
         }
 
-        private static Vector3[] Extended(BuildJob job, Vector3[] values)
+        private static Vector3[] Extended(BuildJob job, ReadOnlySpan<Vector3> values)
         {
-            var list = new List<Vector3>(values);
-            Extend(job, list, (a, b) => (a + b) * 0.5f);
-            return list.ToArray();
+            if (values.Length != job.SplitFrom)
+            {
+                return values.ToArray();
+            }
+            var result = new Vector3[values.Length + job.SplitParentA.Length];
+            values.CopyTo(result);
+            // Later splits may use vertices created by earlier splits.
+            for (int k = 0; k < job.SplitParentA.Length; k++)
+            {
+                result[values.Length + k] = (result[job.SplitParentA[k]] + result[job.SplitParentB[k]]) * 0.5f;
+            }
+            return result;
         }
     }
 }

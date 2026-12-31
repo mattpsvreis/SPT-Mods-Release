@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using BepInEx;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 
 namespace FemReshapeEverything
@@ -104,7 +104,7 @@ namespace FemReshapeEverything
         /// <summary>The versions of CCC and of Fem's Fika add-on as BepInEx lists them, found by name; "no CCC" without it.</summary>
         private static string Versions()
         {
-            var found = Chainloader.PluginInfos.Values
+            var found = IL2CPPChainloader.Instance.Plugins.Values
                 .Where(p => p != null && p.Metadata != null && p.Metadata.GUID != Plugin.PluginGuid
                             && (p.Metadata.Name.IndexOf("ComplicatedCharacters", StringComparison.OrdinalIgnoreCase) >= 0
                                 || p.Metadata.Name.IndexOf("FemReshape", StringComparison.OrdinalIgnoreCase) >= 0))

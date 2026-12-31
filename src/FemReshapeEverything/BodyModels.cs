@@ -196,8 +196,8 @@ namespace FemReshapeEverything
         private static int[] SeamGroups(Vector3[] pos, out int groups)
         {
             var group = new int[pos.Length];
-            var seen = new Dictionary<Vector3Int, int>();
-            foreach (var i in Enumerable.Range(0, pos.Length))
+            var seen = new Dictionary<Vector3Int, int>(pos.Length);
+            for (int i = 0; i < pos.Length; i++)
             {
                 var key = new Vector3Int(Mathf.RoundToInt(pos[i].x * 10000f), Mathf.RoundToInt(pos[i].y * 10000f), Mathf.RoundToInt(pos[i].z * 10000f));
                 if (!seen.TryGetValue(key, out int g))

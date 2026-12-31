@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -128,7 +129,7 @@ namespace FemReshapeEverything
 
         private Vector2 ScreenSize()
         {
-            var corners = new Vector3[4];
+            var corners = new Il2CppStructArray<Vector3>(4);
             _image.rectTransform.GetWorldCorners(corners);
             var canvas = _image.canvas;
             var eventCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;

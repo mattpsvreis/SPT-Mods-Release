@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -444,8 +445,8 @@ namespace FemReshapeEverything
             LayoutRebuilder.ForceRebuildLayoutImmediate(_label);
             if (page != null)
             {
-                var screen = new Vector3[4];
-                var corners = new Vector3[4];
+                var screen = new Il2CppStructArray<Vector3>(4);
+                var corners = new Il2CppStructArray<Vector3>(4);
                 ((RectTransform)page.rootCanvas.transform).GetWorldCorners(screen);
                 _label.GetWorldCorners(corners);
                 var size = _label.rect.size;
@@ -503,7 +504,7 @@ namespace FemReshapeEverything
             {
                 if (image.texture == camera.targetTexture && image.isActiveAndEnabled)
                 {
-                    var corners = new Vector3[4];
+                    var corners = new Il2CppStructArray<Vector3>(4);
                     image.rectTransform.GetWorldCorners(corners);
                     var canvas = image.canvas;
                     var eventCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
@@ -539,7 +540,7 @@ namespace FemReshapeEverything
                     {
                         continue;
                     }
-                    var corners = new Vector3[4];
+                    var corners = new Il2CppStructArray<Vector3>(4);
                     image.rectTransform.GetWorldCorners(corners);
                     var canvas = image.canvas;
                     var eventCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
@@ -727,14 +728,18 @@ namespace FemReshapeEverything
                     regions[i] = -1;
                     most[i] = 1e-10f;
                 }
-                var deltas = new Vector3[n];
                 for (int r = 0; r < index.Length; r++)
                 {
                     if (index[r] < 0)
                     {
                         continue;
                     }
-                    mesh.GetBlendShapeFrameVertices(index[r], mesh.GetBlendShapeFrameCount(index[r]) - 1, deltas, null, null);
+                    int frame = mesh.GetBlendShapeFrameCount(index[r]) - 1;
+                    if (frame < 0)
+                    {
+                        continue;
+                    }
+                    var deltas = Il2CppCompat.FrameDeltas(mesh, index[r], frame, n);
                     for (int i = 0; i < n; i++)
                     {
                         float m = deltas[i].sqrMagnitude;

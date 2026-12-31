@@ -234,8 +234,10 @@ namespace FemReshapeEverything
             bool done = true;
             foreach (var group in model.GetComponentsInChildren<LODGroup>(false))
             {
-                var reference = group.transform.TransformPoint(group.localReferencePoint);
-                if ((reference - body.transform.position).sqrMagnitude < LodFarAway * LodFarAway)
+                var groupTransform = group.transform;
+                var bodyPosition = body.transform.position;
+                var reference = groupTransform.TransformPoint(group.localReferencePoint);
+                if ((reference - bodyPosition).sqrMagnitude < LodFarAway * LodFarAway)
                 {
                     continue;
                 }
@@ -245,7 +247,7 @@ namespace FemReshapeEverything
                 {
                     foreach (var r in lod.renderers)
                     {
-                        if (r != null && Skinned(r) && (r.bounds.center - body.transform.position).sqrMagnitude < LodFarAway * LodFarAway)
+                        if (r != null && Skinned(r) && (r.bounds.center - bodyPosition).sqrMagnitude < LodFarAway * LodFarAway)
                         {
                             skinned.Add(r);
                         }
@@ -265,19 +267,22 @@ namespace FemReshapeEverything
                 {
                     bounds.Encapsulate(r.bounds);
                 }
+                Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Renderer> renderers = skinned.ToArray();
                 for (int l = 0; l < lods.Length; l++)
                 {
-                    foreach (var r in lods[l].renderers)
+                    var level = lods[l];
+                    foreach (var r in level.renderers)
                     {
                         if (r != null && !skinned.Contains(r))
                         {
                             r.enabled = false;
                         }
                     }
-                    lods[l].renderers = skinned.ToArray();
+                    level.renderers = renderers;
+                    lods[l] = level;
                 }
                 group.SetLODs(lods);
-                group.localReferencePoint = group.transform.InverseTransformPoint(bounds.center);
+                group.localReferencePoint = groupTransform.InverseTransformPoint(bounds.center);
                 Plugin.Log.LogInfo($"Gear levels of detail repaired on {model.name}");
             }
             if (done)

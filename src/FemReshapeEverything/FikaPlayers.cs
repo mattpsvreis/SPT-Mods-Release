@@ -27,7 +27,7 @@ namespace FemReshapeEverything
         private static Dictionary<string, PlayerChoice> Choices => _choices ?? (_choices = Read());
 
         /// <summary>Whether Fika is installed, so the RESHAPE page shows its FIKA tab.</summary>
-        public static bool Installed => BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(FikaAddon.FikaGuid);
+        public static bool Installed => BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaAddon.FikaGuid);
 
         /// <summary>The choice made for a player, or null when none was (they are then treated as before).</summary>
         public static PlayerChoice Get(string profileId) =>

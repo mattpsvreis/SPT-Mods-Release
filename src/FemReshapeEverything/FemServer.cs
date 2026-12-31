@@ -65,13 +65,13 @@ namespace FemReshapeEverything
 
         sealed class HelloAnswer
         {
-            public bool head;
+            public bool head { get; set; }
         }
 
         sealed class HeadAnswer
         {
-            public bool ok;
-            public string error;
+            public bool ok { get; set; }
+            public string error { get; set; }
         }
 
         /// <summary>Wears the head for real on the server; null when it took it, otherwise why not.</summary>

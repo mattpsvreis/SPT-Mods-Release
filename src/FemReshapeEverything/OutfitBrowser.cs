@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -551,7 +552,7 @@ namespace FemReshapeEverything
             {
                 return 0f;
             }
-            var corners = new Vector3[4];
+            var corners = new Il2CppStructArray<Vector3>(4);
             view.GetWorldCorners(corners);
             // The page may already give the rows less than their full width: the rows' own width counts as well.
             float right = Mathf.Min(_gridInner.InverseTransformPoint(corners[2]).x, _gridInner.rect.xMax) - _gridInner.rect.xMin - 10f;

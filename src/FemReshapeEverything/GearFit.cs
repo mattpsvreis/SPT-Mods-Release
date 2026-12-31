@@ -134,7 +134,7 @@ namespace FemReshapeEverything
                 int count = src.blendShapeCount;
                 SharedShapes[src] = shared = new MeshShapes
                 {
-                    Rest = src.vertices, FrameWeights = new float[count][], Frames = new Vector3[count][][]
+                    Rest = Il2CppCompat.Vertices(src), FrameWeights = new float[count][], Frames = new Vector3[count][][]
                 };
             }
             return shared;
@@ -183,9 +183,8 @@ namespace FemReshapeEverything
                     var readWeights = new float[frames];
                     for (int k = 0; k < frames; k++)
                     {
-                        read[k] = new Vector3[_rest.Length];
                         readWeights[k] = _src.GetBlendShapeFrameWeight(s, k);
-                        _src.GetBlendShapeFrameVertices(s, k, read[k], null, null);
+                        read[k] = Il2CppCompat.FrameDeltas(_src, s, k, _rest.Length);
                     }
                     _frameWeights[s] = readWeights;
                     _frames[s] = read;
@@ -738,7 +737,8 @@ namespace FemReshapeEverything
                     st.Wanted = 0;
                     st.Kept = null;
                     st.NextCheck = now + 10f * (1 << Math.Min(++st.Failures, 5));
-                    Plugin.Log.LogWarning($"Gear fit: reading {body.name} failed, tried again in {st.NextCheck - now:0} s: {ex.Message}");
+                    var reason = st.Failures == 1 ? ex.ToString() : ex.Message;
+                    Plugin.Log.LogWarning($"Gear fit: reading {body.name} failed, retrying in {st.NextCheck - now:0} s: {reason}");
                     continue;
                 }
                 if (work == null)
@@ -1438,10 +1438,11 @@ namespace FemReshapeEverything
                     {
                         continue;
                     }
-                    var mesh = BaseOf(smr.sharedMesh);
+                    var drawn = smr.sharedMesh;
+                    var mesh = BaseOf(drawn);
                     h = Mix(h, mesh != null ? mesh.GetInstanceID() : 0);
                     h = Mix(h, smr.gameObject.activeInHierarchy ? 1 : 0);
-                    weights = MixWeights(weights, smr, mesh);
+                    weights = MixWeights(weights, smr, drawn != null ? drawn : mesh);
                     if (head == null && part.Value)
                     {
                         head = FindBone(smr.bones, "Base HumanHead");
@@ -1454,10 +1455,17 @@ namespace FemReshapeEverything
                 shape = h;
                 h = Mix(h, (int)weights);
                 h = Mix(h, (int)(weights >> 32));
-                foreach (var number in new[] { Plugin.FitGap, Plugin.FitGive, Plugin.FitMost, Plugin.FitHeadGap, Plugin.FitHeadGive, Plugin.FitHeadMost, Plugin.FitGearMost, Plugin.FitHeadFirst, Plugin.FitLayerGap, Plugin.FitLayerGive, Plugin.FitLayerMost })
-                {
-                    h = Mix(h, Mathf.RoundToInt(number.Value * 100f));
-                }
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitGap.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitGive.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitMost.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitHeadGap.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitHeadGive.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitHeadMost.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitGearMost.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitHeadFirst.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitLayerGap.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitLayerGive.Value * 100f));
+                h = Mix(h, Mathf.RoundToInt(Plugin.FitLayerMost.Value * 100f));
                 h = Mix(h, Mathf.RoundToInt(ConeSlope * 100f));
                 return h == 0 ? 1 : h;
             }
@@ -1514,9 +1522,10 @@ namespace FemReshapeEverything
                     }
                     if (r is SkinnedMeshRenderer smr)
                     {
-                        var mesh = BaseOf(smr.sharedMesh);
+                        var drawn = smr.sharedMesh;
+                        var mesh = BaseOf(drawn);
                         h = Mix(h, mesh != null ? mesh.GetInstanceID() : 0);
-                        weights = MixWeights(weights, smr, mesh);
+                        weights = MixWeights(weights, smr, drawn != null ? drawn : mesh);
                     }
                     else
                     {
@@ -1544,9 +1553,8 @@ namespace FemReshapeEverything
         /// The weights of this mod's own shapes on a renderer. A head's own shapes (face expressions a face mod plays every
         /// frame) are left out: counted, they changed the key each frame, and the fit waited for it to settle forever.
         /// </summary>
-        private static long MixWeights(long weights, SkinnedMeshRenderer smr, Mesh mesh)
+        private static long MixWeights(long weights, SkinnedMeshRenderer smr, Mesh drawn)
         {
-            var drawn = smr.sharedMesh != null ? smr.sharedMesh : mesh;
             if (drawn == null || drawn.blendShapeCount == 0)
             {
                 return weights;
@@ -1646,7 +1654,7 @@ namespace FemReshapeEverything
                 pelvis = RetargetCompat.HerBone(body, SoftRig.PelvisBone);
                 neck = RetargetCompat.HerBone(body, "Base HumanNeck");
             }
-            work.Follow &= VanillaOutline() != null;
+            work.Follow = work.Follow && VanillaOutline() != null;
 
             GearNow(info);
             work.SameCount = SameModNow.Count;
@@ -1687,8 +1695,8 @@ namespace FemReshapeEverything
             }
             var bones = smr.bones;
             var mats = Mats(bones, src.bindposes);
-            var weights = src.boneWeights;
-            if (mats == null || weights.Length != src.vertexCount)
+            var weights = Il2CppCompat.BoneWeights(src);
+            if (mats == null || weights == null || weights.Length != src.vertexCount)
             {
                 return null;
             }
@@ -1910,8 +1918,8 @@ namespace FemReshapeEverything
                     return null;
                 }
                 var mats = Mats(smr.bones, src.bindposes);
-                var weights = src.boneWeights;
-                if (mats == null || weights.Length != src.vertexCount)
+                var weights = Il2CppCompat.BoneWeights(src);
+                if (mats == null || weights == null || weights.Length != src.vertexCount)
                 {
                     return null;
                 }
